@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+
+{% block title %}Profil və ayarlar · LI{% endblock %}
+
+{% block content %}
+<div class="container my-3">
+    <div class="page-head">
+        <div>
+            <span class="eyebrow"><span class="dot"></span> Hesab</span>
+            <h1>Profil və ayarlar</h1>
+            <p class="lead-muted mb-0">Avatar, gündəlik hədəf, tema və öyrənmə dilinizi idarə edin.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'statistics' %}" class="btn btn-outline-glass btn-sm"><i class="fa-solid fa-chart-line me-1"></i> Statistika</a>
+            <a href="{% url 'password_change' %}" class="btn btn-outline-glass btn-sm"><i class="fa-solid fa-lock me-1"></i> Parolu dəyiş</a>
+        </div>
+    </div>
+
+    {% if saved %}
+        <div class="alert alert-success d-flex align-items-center gap-2 mb-4" role="alert">
+            <i class="fa-solid fa-circle-check"></i> Dəyişikliklər yadda saxlanıldı.
+        </div>
+    {% endif %}
+
+    <div class="profile-grid">
+        <aside class="glass-card profile-card">
+            <div class="profile-avatar">
+                {% if profile.avatar %}
+                    <img src="{{ profile.avatar.url }}" alt="{{ user.username }}">
+                {% else %}
+                    {{ profile.initials }}
+                {% endif %}
+            </div>
+            <h2>{{ user.username }}</h2>
+            <div class="muted">{{ profile.bio|default:"LI istifadəçisi" }}</div>
+
+            <div class="profile-stats">
+                <div><b>{{ daily.streak }}</b><span>Seriya</span></div>
+                <div><b>{{ stats.avg_mastery }}%</b><span>Mənimsəmə</span></div>
+                <div><b>{{ stats.studied_cards }}</b><span>Kart</span></div>
+            </div>
+
+            <div class="profile-links">
+                <a href="{% url 'statistics' %}"><i class="fa-solid fa-chart-line"></i> Statistika</a>
+                <a href="{% url 'logout' %}" class="text-danger"><i class="fa-solid fa-right-from-bracket"></i> Çıxış</a>
+            </div>
+        </aside>
+
+        <section class="glass-card form-section">
+            <form method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+
+                <div class="row g-4">
+                    <div class="col-12">
+                        <h5><i class="fa-solid fa-user me-2 text-indigo"></i> Profil məlumatları</h5>
+                        <p class="section-sub">Avatar və qısa bio.</p>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="{{ form.avatar.id_for_label }}">Profil şəkli</label>
+                                {{ form.avatar }}
+                                {% if form.avatar.errors %}<div class="text-danger small mt-1">{{ form.avatar.errors.0 }}</div>{% endif %}
+                                <div class="form-text">Maksimum 5 MB. JPG, PNG və ya WebP.</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="{{ form.bio.id_for_label }}">Bio</label>
+                                {{ form.bio }}
+                                {% if form.bio.errors %}<div class="text-danger small mt-1">{{ form.bio.errors.0 }}</div>{% endif %}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="{{ form.email.id_for_label }}">E-poçt</label>
+                                {{ form.email }}
+                                {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>{% endif %}
+                                <div class="form-text">Parol bərpası üçün istifadə olunur.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <hr class="border-secondary opacity-25 my-2">
+                        <h5><i class="fa-solid fa-bullseye me-2 text-success"></i> Gündəlik hədəf</h5>
+                        <p class="section-sub">Gündə neçə unikal kartla məşq etmək istədiyinizi seçin.</p>
+                        <div class="row g-3 align-items-end">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="{{ form.daily_goal.id_for_label }}">Kart / gün</label>
+                                {{ form.daily_goal }}
+                                {% if form.daily_goal.errors %}<div class="text-danger small mt-1">{{ form.daily_goal.errors.0 }}</div>{% endif %}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="daily-widget">
+                                    <div class="daily-ring" style="--pct: {{ daily.daily_pct }};"><i class="fa-solid fa-bolt"></i></div>
+                                    <div>
+                                        <b>{{ daily.today_cards }} / {{ daily.daily_goal }}</b>
+                                        <span>Bugünkü tərəqqi</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <hr class="border-secondary opacity-25 my-2">
+                        <h5><i class="fa-solid fa-palette me-2 text-info"></i> Görünüş və dil</h5>
+                        <p class="section-sub">Tema bütün səhifələrə tətbiq olunur. Dil tələffüz və tərcümə üçün istifadə edilir.</p>
+
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Tema</label>
+                                <div class="theme-options">
+                                    <label class="theme-option {% if form.theme.value == 'dark' %}active{% endif %}">
+                                        <input type="radio" name="theme" value="dark" {% if form.theme.value == 'dark' %}checked{% endif %}>
+                                        <i class="fa-solid fa-moon"></i> Tünd
+                                    </label>
+                                    <label class="theme-option {% if form.theme.value == 'light' %}active{% endif %}">
+                                        <input type="radio" name="theme" value="light" {% if form.theme.value == 'light' %}checked{% endif %}>
+                                        <i class="fa-solid fa-sun"></i> İşıqlı
+                                    </label>
+                                    <label class="theme-option {% if form.theme.value == 'system' %}active{% endif %}">
+                                        <input type="radio" name="theme" value="system" {% if form.theme.value == 'system' %}checked{% endif %}>
+                                        <i class="fa-solid fa-circle-half-stroke"></i> Sistem
+                                    </label>
+                                </div>
+                                {% if form.theme.errors %}<div class="text-danger small mt-1">{{ form.theme.errors.0 }}</div>{% endif %}
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="{{ form.language.id_for_label }}">Öyrənmə və tələffüz dili</label>
+                                {{ form.language }}
+                                {% if form.language.errors %}<div class="text-danger small mt-1">{{ form.language.errors.0 }}</div>{% endif %}
+                                <div class="form-text">Flashcard səsləndirməsi və tərcümə üçün istifadə olunur.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2">
+                        <span class="text-muted small">Hesab: <strong class="text-white">{{ user.username }}</strong></span>
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'home' %}" class="btn btn-outline-glass px-4">Ləğv et</a>
+                            <button type="submit" class="btn btn-gradient-primary px-4"><i class="fa-solid fa-floppy-disk me-2"></i> Yadda saxla</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.theme-option input').forEach(function (input) {
+        input.addEventListener('change', function () {
+            document.querySelectorAll('.theme-option').forEach(function (el) {
+                el.classList.toggle('active', el.querySelector('input').checked);
+            });
+            var value = input.value;
+            var resolved = value;
+            if (value === 'system') {
+                resolved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+            }
+            document.documentElement.setAttribute('data-theme', resolved);
+            document.documentElement.setAttribute('data-bs-theme', resolved);
+            try { localStorage.setItem(window.LI_THEME_KEY, resolved); } catch (e) {}
+            document.querySelectorAll('[data-theme-toggle] i').forEach(function (icon) {
+                icon.className = resolved === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

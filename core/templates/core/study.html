@@ -1,0 +1,1052 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ set.title }} - Flashcards · LI{% endblock %}
+
+{% block extra_css %}
+{% endblock %}
+
+{% block content %}
+<div class="container my-3" style="max-width: 1100px;">
+    <!-- Top Header & Navigation -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <a href="{% url 'home' %}" class="btn btn-outline-glass btn-sm mb-2">
+                <i class="fa-solid fa-arrow-left me-1"></i> Bütün dəstlər
+            </a>
+            <h1 class="fw-bold mb-0 text-white">{{ set.title }}</h1>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                <span class="mastery-pill"><span class="dot"></span> Orta mənimsəmə {{ avg_mastery }}%</span>
+            </div>
+        </div>
+
+        <!-- Modes Selector & Direct Action Buttons -->
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{% url 'study' set.id %}" class="btn btn-gradient-primary btn-sm px-3 active">
+                <i class="fa-solid fa-clone me-1"></i> Flashcard
+            </a>
+            <a href="{% url 'test_setup' set.id %}" class="btn btn-outline-glass btn-sm px-3">
+                <i class="fa-solid fa-square-check me-1 text-info"></i> Test
+            </a>
+            <a href="{% url 'match_mode' set.id %}" class="btn btn-outline-glass btn-sm px-3">
+                <i class="fa-solid fa-puzzle-piece me-1 text-warning"></i> Uyğunlaşdır
+            </a>
+
+            <!-- More Actions Dropdown -->
+            <div class="dropdown">
+                <button class="btn btn-outline-glass btn-sm px-2 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-label="Digər əməliyyatlar">
+                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end border-secondary shadow">
+                    <li>
+                        <a class="dropdown-item" href="{% url 'edit_set' set.id %}">
+                            <i class="fa-solid fa-pen-to-square me-2 text-warning"></i> Redaktə et
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{% url 'manage_set_folders' set.id %}">
+                            <i class="fa-solid fa-folder-plus me-2 text-info"></i> Qovluğa əlavə et
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{% url 'duplicate_set' set.id %}">
+                            <i class="fa-solid fa-copy me-2 text-primary"></i> Dəsti kopyala
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item text-danger" href="{% url 'delete_set' set.id %}">
+                            <i class="fa-solid fa-trash me-2"></i> Dəsti sil
+                        </a>
+                    </li>
+
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    {% if cards %}
+        <!-- Ulduz filtri (yalnız ulduzlu sözlər) -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" id="filter-all-btn" class="btn btn-outline-glass btn-sm px-3 star-filter-btn active" title="Bütün kartlar">
+                    <i class="fa-solid fa-layer-group me-1"></i> Hamısı
+                </button>
+                <button type="button" id="filter-starred-btn" class="btn btn-outline-glass btn-sm px-3 star-filter-btn" title="Yalnız ulduzlu sözlər">
+                    <i class="fa-regular fa-star me-1"></i> Yalnız ulduzlu
+                    <span class="badge ms-1" id="starred-count-badge">{{ starred_count }}</span>
+                </button>
+            </div>
+            <span class="text-muted small" id="starred-summary">{{ starred_count }} / {{ cards|length }} ulduzlu söz</span>
+        </div>
+
+        <!-- Progress Bar & Count -->
+        <div class="mb-4" id="progress-block">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small">Tərəqqi</span>
+                <span id="card-counter-text" class="fw-bold text-indigo" style="color: #a5b4fc;">1 / {{ cards|length }}</span>
+            </div>
+            <div class="progress-bar-custom">
+                <div id="progress-fill" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+        </div>
+
+        <!-- 3D Flashcard Scene -->
+        <div class="flashcard-scene mb-4" id="flashcard-scene">
+            <div class="flashcard-inner" id="flashcard">
+                <!-- Front Side -->
+                <div class="flashcard-front">
+                    <button type="button" class="audio-btn" id="tts-front-btn" title="Səsi dinlə">
+                        <i class="fa-solid fa-volume-high fs-6"></i>
+                    </button>
+                    <span class="hint-chip"><i class="fa-solid fa-hand-pointer me-1"></i> Çevirmək üçün klikləyin</span>
+                    <span class="text-uppercase text-muted small fw-bold mb-2 tracking-wider">Termin</span>
+                    <img id="front-image" class="card-image d-none" alt="">
+                    <div class="card-term-text" id="front-text">...</div>
+                    <button type="button" class="quick-edit-btn" id="quick-edit-front-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">
+                        <i class="fa-solid fa-pen fs-6"></i>
+                    </button>
+                    <button type="button" class="star-btn" id="star-front-btn" title="Ulduzla" aria-pressed="false">
+                        <i class="fa-regular fa-star fs-6"></i>
+                    </button>
+                </div>
+
+                <!-- Back Side -->
+                <div class="flashcard-back">
+                    <button type="button" class="audio-btn" id="tts-back-btn" title="Səsi dinlə">
+                        <i class="fa-solid fa-volume-high fs-6"></i>
+                    </button>
+                    <span class="hint-chip"><i class="fa-solid fa-arrows-rotate me-1"></i> Çevirmək üçün klikləyin</span>
+                    <span class="text-uppercase text-indigo small fw-bold mb-2 tracking-wider" style="color: #a5b4fc;">Tərif / Məna</span>
+                    <img id="back-image" class="card-image d-none" alt="">
+                    <div class="card-def-text rich-content" id="back-text">...</div>
+                    <button type="button" class="quick-edit-btn" id="quick-edit-back-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">
+                        <i class="fa-solid fa-pen fs-6"></i>
+                    </button>
+                    <button type="button" class="star-btn" id="star-back-btn" title="Ulduzla" aria-pressed="false">
+                        <i class="fa-regular fa-star fs-6"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mastery & self-rating -->
+        <div class="mastery-line" id="mastery-line">
+            <span class="mastery-pill" id="mastery-pill"><span class="dot"></span> <span id="mastery-label">Yeni</span></span>
+            <div class="meter"><span id="mastery-fill" style="width: 0%;"></span></div>
+            <span id="mastery-percent">0%</span>
+        </div>
+
+        <div class="study-rating" id="study-rating">
+            <button type="button" class="btn btn-outline-glass px-3" id="rate-again-btn" title="Bu kartı təkrar et">
+                <i class="fa-solid fa-rotate-left text-warning"></i> Təkrar lazımdır
+            </button>
+            <button type="button" class="btn btn-gradient-success px-3" id="rate-known-btn" title="Bu kartı bilirəm">
+                <i class="fa-solid fa-check"></i> Bilirəm
+            </button>
+        </div>
+
+        <!-- Controls Toolbar -->
+        <div class="d-flex justify-content-center align-items-center gap-3 mb-4" id="card-controls">
+            <button type="button" id="prev-btn" class="btn btn-outline-glass rounded-circle p-0" style="width: 52px; height: 52px;" title="Əvvəlki (←)">
+                <i class="fa-solid fa-arrow-left fs-5"></i>
+            </button>
+
+            <button type="button" id="flip-btn" class="btn btn-gradient-primary px-4 py-2 d-flex align-items-center gap-2" title="Çevir (Boşluq düyməsi)">
+                <i class="fa-solid fa-arrows-rotate"></i> Çevir
+            </button>
+
+            <button type="button" id="next-btn" class="btn btn-outline-glass rounded-circle p-0" style="width: 52px; height: 52px;" title="Növbəti (→)">
+                <i class="fa-solid fa-arrow-right fs-5"></i>
+            </button>
+            
+            <button type="button" id="shuffle-btn" class="btn btn-outline-glass rounded-circle p-0 ms-2" style="width: 52px; height: 52px;" title="Qarışdır">
+                <i class="fa-solid fa-shuffle text-warning"></i>
+            </button>
+        </div>
+
+        <!-- Keyboard Shortcuts Hint -->
+        <div class="text-center text-muted small">
+            <span class="badge bg-dark border border-secondary me-1">← / →</span> Kartları dəyişdir &nbsp;|&nbsp; 
+            <span class="badge bg-dark border border-secondary me-1">Boşluq</span> Kartı çevir
+        </div>
+
+        <!-- Ulduzlu söz yoxdur (yalnız ulduzlu filtr aktiv olduqda göstərilir) -->
+        <div id="starred-empty" class="glass-card text-center p-5 d-none my-4">
+            <div class="mb-3">
+                <i class="fa-regular fa-star fs-1 text-warning"></i>
+            </div>
+            <h3 class="fw-bold mb-2">Ulduzlu söz yoxdur</h3>
+            <p class="text-muted mb-4">
+                Ulduzlu rejimdə işləmək üçün əvvəlcə kartların üzərindəki ulduz ikonuna klikləyin.
+                Ulduzlanmış sözlər yadda saxlanılır və yalnız onlarla təkrar edə, test qura bilərsiniz.
+            </p>
+            <button type="button" id="starred-empty-all-btn" class="btn btn-gradient-primary px-4">
+                <i class="fa-solid fa-layer-group me-2"></i> Bütün kartlara qayıt
+            </button>
+        </div>
+
+        <!-- Completion Modal / Card (Hidden by default) -->
+        <div id="completion-screen" class="glass-card text-center p-5 d-none my-4">
+            <div class="mb-4">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success bg-opacity-20 p-4">
+                    <i class="fa-solid fa-circle-check text-success fs-1"></i>
+                </div>
+            </div>
+            <h2 class="fw-bold mb-2">Tamamlandı</h2>
+            <p class="text-muted mb-4">Bütün kartları tamamladınız. İndi biliklərinizi test rejimində yoxlaya bilərsiniz!</p>
+            <div class="d-flex justify-content-center gap-3">
+                <button type="button" id="restart-btn" class="btn btn-outline-glass px-4">
+                    <i class="fa-solid fa-rotate-right me-2"></i> Yenidən Başla
+                </button>
+                <a href="{% url 'test_setup' set.id %}" id="completion-test-link" class="btn btn-gradient-primary px-4">
+                    <i class="fa-solid fa-square-check me-2"></i> Testə Keç
+                </a>
+            </div>
+        </div>
+
+        <!-- Quick edit modal -->
+        <div class="modal fade" id="quick-edit-modal" tabindex="-1" aria-labelledby="quick-edit-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+                <div class="modal-content glass-card">
+                    <form id="quick-edit-form" enctype="multipart/form-data" novalidate>
+                        {% csrf_token %}
+                        <input type="hidden" name="custom_options" id="qe-custom-options" value="[]">
+                        <input type="hidden" name="position" id="qe-position" value="0">
+                        <div class="modal-header border-0 pb-0">
+                            <h5 class="modal-title fw-bold" id="quick-edit-title">
+                                <i class="fa-solid fa-pen-to-square text-warning me-2"></i> Kartı redaktə et
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Bağla"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div id="qe-errors" class="alert alert-danger d-none" role="alert"></div>
+                            <div class="mb-3">
+                                <label class="form-label" for="qe-term">Termin / Söz *</label>
+                                <input type="text" class="form-control" id="qe-term" name="term" maxlength="500" required>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label" for="qe-definition">Məna / Tərif *</label>
+                                    <textarea class="form-control" id="qe-definition" name="definition" rows="4" required></textarea>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label" for="qe-accepted">Əlavə qəbul edilən cavablar</label>
+                                    <textarea class="form-control" id="qe-accepted" name="accepted_answers" rows="4" placeholder="Hər sətirdə bir variant"></textarea>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label" for="qe-image">Kart şəkli</label>
+                                    <input type="file" class="form-control form-control-sm" id="qe-image" name="image" accept="image/*">
+                                    <div id="qe-image-preview-wrap" class="card-image-preview d-none">
+                                        <img id="qe-image-preview" src="" alt="Kart şəkli">
+                                        <label class="form-check m-0">
+                                            <input class="form-check-input" type="checkbox" name="image-clear" id="qe-image-clear">
+                                            <span class="form-check-label small text-danger">Mövcud şəkli sil</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label" for="qe-image-side">Şəklin göstəriləcəyi tərəf</label>
+                                    <select class="form-control" id="qe-image-side" name="image_side">
+                                        <option value="front">Ön tərəf (termin)</option>
+                                        <option value="back">Arxa tərəf (tərif)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="custom-options-section mt-4 pt-3 border-top border-secondary border-opacity-25">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <label class="form-label mb-0 d-flex align-items-center gap-2">
+                                        <i class="fa-solid fa-list-check text-warning fs-6"></i>
+                                        <span class="text-white fw-semibold small">Test üçün xüsusi yanlış variantlar</span>
+                                    </label>
+                                    <button type="button" class="btn btn-sm btn-outline-glass text-warning border-warning border-opacity-25 py-1 px-2" id="qe-add-option">
+                                        <i class="fa-solid fa-plus me-1"></i> Variant əlavə et
+                                    </button>
+                                </div>
+                                <div id="qe-options-list" class="d-flex flex-column gap-2"></div>
+                                <div class="form-text text-muted" style="font-size:0.78rem;">Bu variantlar yalnız test rejimində istifadə olunur.</div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 pt-0">
+                            <button type="button" class="btn btn-outline-glass px-3" data-bs-dismiss="modal">Ləğv et</button>
+                            <button type="submit" class="btn btn-gradient-primary px-4" id="qe-save-btn">
+                                <i class="fa-solid fa-floppy-disk me-2"></i> Yadda saxla
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <!-- No cards alert -->
+        <div class="glass-card text-center p-5">
+            <h3 class="fw-bold mb-2">Bu dəstdə hələ kart yoxdur</h3>
+            <p class="text-muted mb-4">Kart əlavə etmək üçün dəsti redaktə edin.</p>
+            <a href="{% url 'edit_set' set.id %}" class="btn btn-gradient-primary">
+                <i class="fa-solid fa-pen-to-square me-2"></i> Kart Əlavə Et
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if cards %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Orijinal dəst sırası qorunur: filtr və qarışdırma yalnız surətlər üzərində aparılır.
+    const allCards = {{ cards_json|safe }};
+    const STAR_URL = "{% url 'toggle_star' %}";
+    const PROGRESS_URL = "{% url 'record_progress' %}";
+    const CSRF_TOKEN = "{{ csrf_token }}";
+    const TTS_LANG = "{{ tts_lang|escapejs }}";
+    const MODE = 'study';
+    const QUICK_EDIT_URL_BASE = "{% url 'quick_edit_card' set.id 0 %}";
+
+    let deck = allCards.slice();   // cari (süzülmüş) kart siyahısı
+    let starredOnly = false;       // "Yalnız ulduzlu" filtri
+    let currentIndex = 0;
+    let isFlipped = false;
+
+    const flashcard = document.getElementById('flashcard');
+    const flashcardScene = document.getElementById('flashcard-scene');
+    const frontText = document.getElementById('front-text');
+    const backText = document.getElementById('back-text');
+    const frontImage = document.getElementById('front-image');
+    const backImage = document.getElementById('back-image');
+    const frontSide = flashcard.querySelector('.flashcard-front');
+    const backSide = flashcard.querySelector('.flashcard-back');
+    const quickEditButtons = [
+        document.getElementById('quick-edit-front-btn'),
+        document.getElementById('quick-edit-back-btn')
+    ].filter(Boolean);
+    const quickEditModalEl = document.getElementById('quick-edit-modal');
+    const quickEditModal = (quickEditModalEl && window.bootstrap)
+        ? new bootstrap.Modal(quickEditModalEl)
+        : null;
+    const quickEditForm = document.getElementById('quick-edit-form');
+    const qeTerm = document.getElementById('qe-term');
+    const qeDefinition = document.getElementById('qe-definition');
+    const qeAccepted = document.getElementById('qe-accepted');
+    const qeImage = document.getElementById('qe-image');
+    const qeImageSide = document.getElementById('qe-image-side');
+    const qeImageClear = document.getElementById('qe-image-clear');
+    const qeImagePreviewWrap = document.getElementById('qe-image-preview-wrap');
+    const qeImagePreview = document.getElementById('qe-image-preview');
+    const qeCustomOptions = document.getElementById('qe-custom-options');
+    const qeOptionsList = document.getElementById('qe-options-list');
+    const qeAddOption = document.getElementById('qe-add-option');
+    const qePosition = document.getElementById('qe-position');
+    const qeErrors = document.getElementById('qe-errors');
+    const qeSaveBtn = document.getElementById('qe-save-btn');
+    const masteryPill = document.getElementById('mastery-pill');
+    const masteryLabel = document.getElementById('mastery-label');
+    const masteryFill = document.getElementById('mastery-fill');
+    const masteryPercent = document.getElementById('mastery-percent');
+    const rateKnownBtn = document.getElementById('rate-known-btn');
+    const rateAgainBtn = document.getElementById('rate-again-btn');
+    const studyRating = document.getElementById('study-rating');
+    const masteryLine = document.getElementById('mastery-line');
+    const counterText = document.getElementById('card-counter-text');
+    const progressFill = document.getElementById('progress-fill');
+    const progressBlock = document.getElementById('progress-block');
+    const cardControls = document.getElementById('card-controls');
+    
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const flipBtn = document.getElementById('flip-btn');
+    const shuffleBtn = document.getElementById('shuffle-btn');
+    const completionScreen = document.getElementById('completion-screen');
+    const restartBtn = document.getElementById('restart-btn');
+
+    const starredEmpty = document.getElementById('starred-empty');
+    const starredEmptyAllBtn = document.getElementById('starred-empty-all-btn');
+    const filterAllBtn = document.getElementById('filter-all-btn');
+    const filterStarredBtn = document.getElementById('filter-starred-btn');
+    const starredCountBadge = document.getElementById('starred-count-badge');
+    const starredSummary = document.getElementById('starred-summary');
+    const completionTestLink = document.getElementById('completion-test-link');
+    const TEST_SETUP_URL = "{% url 'test_setup' set.id %}";
+    const starButtons = Array.prototype.slice.call(document.querySelectorAll('.star-btn'));
+
+    function starredTotal() {
+        return allCards.filter(function(c) { return c.starred; }).length;
+    }
+
+    function currentCard() {
+        return deck[currentIndex] || null;
+    }
+
+    function updateMastery(card) {
+        var mastery = Math.max(0, Math.min(100, card.mastery || 0));
+        var level = card.level || 0;
+        if (masteryLabel) masteryLabel.textContent = card.level_label || 'Yeni';
+        if (masteryPercent) masteryPercent.textContent = mastery + '%';
+        if (masteryFill) masteryFill.style.width = mastery + '%';
+        if (masteryPill) {
+            masteryPill.className = 'mastery-pill level-' + level;
+            masteryPill.querySelector('.dot').style.background = '';
+        }
+    }
+
+    function updateStarSummary() {
+        const total = starredTotal();
+        if (starredCountBadge) starredCountBadge.textContent = total;
+        if (starredSummary) {
+            starredSummary.textContent = total + ' / ' + allCards.length + ' ulduzlu söz';
+        }
+    }
+
+    function syncStarButtons(card) {
+        const starred = !!(card && card.starred);
+        starButtons.forEach(function(btn) {
+            btn.classList.toggle('is-starred', starred);
+            btn.setAttribute('aria-pressed', starred ? 'true' : 'false');
+            btn.title = starred ? 'Ulduzdan çıxar' : 'Ulduzla';
+            const icon = btn.querySelector('i');
+            if (icon) icon.className = (starred ? 'fa-solid' : 'fa-regular') + ' fa-star fs-6';
+        });
+    }
+
+    function syncFilterButtons() {
+        if (filterAllBtn) filterAllBtn.classList.toggle('active', !starredOnly);
+        if (filterStarredBtn) filterStarredBtn.classList.toggle('active', starredOnly);
+        // Filtr aktivdirsə "Testə Keç" də yalnız ulduzlu sözlərlə test açsın
+        if (completionTestLink) {
+            completionTestLink.href = starredOnly
+                ? (TEST_SETUP_URL + '?starred=1')
+                : TEST_SETUP_URL;
+        }
+    }
+
+    function buildDeck() {
+        deck = allCards.filter(function(c) { return starredOnly ? c.starred : true; });
+        currentIndex = 0;
+        updateCard();
+    }
+
+    // ── Mətnin kart ölçüsünə uyğunlaşdırılması ──────────────────────
+    const MIN_CARD_FONT = { term: 13, def: 12 };
+
+    function textLineCount(el) {
+        const lineHeight = parseFloat(window.getComputedStyle(el).lineHeight) || 0;
+        if (!lineHeight) return 1;
+        return Math.max(1, Math.round(el.scrollHeight / lineHeight));
+    }
+
+    function availableTextHeight(side, textEl) {
+        const style = window.getComputedStyle(side);
+        const paddingTop = parseFloat(style.paddingTop) || 0;
+        const paddingBottom = parseFloat(style.paddingBottom) || 0;
+        const textStyle = window.getComputedStyle(textEl);
+        let used = (parseFloat(textStyle.marginTop) || 0) + (parseFloat(textStyle.marginBottom) || 0);
+
+        Array.prototype.forEach.call(side.children, function (child) {
+            if (child === textEl) return;
+            const childStyle = window.getComputedStyle(child);
+            if (childStyle.position === 'absolute' || childStyle.display === 'none') return;
+            used += child.getBoundingClientRect().height;
+            used += (parseFloat(childStyle.marginTop) || 0) + (parseFloat(childStyle.marginBottom) || 0);
+        });
+
+        return Math.max(40, side.clientHeight - paddingTop - paddingBottom - used - 4);
+    }
+
+    function fitsAt(el, size, available) {
+        el.style.fontSize = size + 'px';
+        return el.scrollHeight <= available + 0.75;
+    }
+
+    function fitCardText(textEl, side, kind, shrinkToFit) {
+        if (!textEl || !side) return;
+
+        // Ölçmə zamanı animasiyanı söndür ki, scrollHeight dəqiq olsun.
+        const previousTransition = textEl.style.transition;
+        textEl.style.transition = 'none';
+
+        // Əvvəlki inline ölçüləri sıfırla ki, təbii ölçü hesablansın.
+        textEl.style.fontSize = '';
+        textEl.style.maxHeight = '';
+        textEl.style.overflowY = '';
+        side.style.overflowY = '';
+
+        const naturalSize = parseFloat(window.getComputedStyle(textEl).fontSize);
+        if (!naturalSize) {
+            textEl.style.transition = previousTransition;
+            return;
+        }
+
+        const lines = textLineCount(textEl);
+        let factor = 1;
+        if (lines >= 9 && lines <= 12) factor = 0.9;
+        else if (lines >= 13 && lines <= 16) factor = 0.8;
+        else if (lines > 16) factor = 0.7;
+
+        // Uzun mətndə şəkli tam gizlət mədən kiçilt ki, hər iki məzmun
+        // görünə bilsin və mətn üçün əlavə yer qalsın.
+        const sideImage = side.querySelector('.card-image');
+        if (sideImage && !sideImage.classList.contains('d-none')) {
+            sideImage.style.maxHeight = lines > 16 ? '80px'
+                : lines > 12 ? '100px'
+                : lines > 8 ? '120px' : '';
+        }
+
+        const minSize = MIN_CARD_FONT[kind] || 12;
+        let target = Math.max(minSize, naturalSize * factor);
+        const available = availableTextHeight(side, textEl);
+
+        if (shrinkToFit && !fitsAt(textEl, target, available) && target > minSize) {
+            // Sığmayan halda ən böyük oxunaqlı ölçünü tap.
+            let low = minSize;
+            let high = target;
+            for (let i = 0; i < 12; i++) {
+                const mid = (low + high) / 2;
+                if (fitsAt(textEl, mid, available)) low = mid;
+                else high = mid;
+            }
+            target = Math.floor(low * 2) / 2;
+            textEl.style.fontSize = target + 'px';
+        } else {
+            textEl.style.fontSize = target + 'px';
+        }
+
+        // Son çarə: minimum ölçüdə belə sığmayan çox uzun mətni kəsmək
+        // əvəzinə yalnız həmin kart daxilində scroll-a icazə ver.
+        if (shrinkToFit && textEl.scrollHeight > available + 1) {
+            textEl.style.maxHeight = available + 'px';
+            textEl.style.overflowY = 'auto';
+        }
+        textEl.style.transition = previousTransition;
+    }
+
+    function refitCardText(resetHeight) {
+        if (!frontText || !backText) return;
+        if (resetHeight && flashcardScene) {
+            flashcardScene.style.height = '';
+        }
+
+        // Əvvəlcə qaydaya uyğun hədəf ölçünü tətbiq et və kartın kifayət
+        // qədər hündür olub-olmadığını yoxla.
+        fitCardText(frontText, frontSide, 'term', false);
+        fitCardText(backText, backSide, 'def', false);
+
+        if (!flashcardScene) return;
+        const currentHeight = flashcardScene.clientHeight;
+        let required = currentHeight;
+
+        [[frontSide, frontText], [backSide, backText]].forEach(function (pair) {
+            const side = pair[0];
+            const textEl = pair[1];
+            if (!side || !textEl) return;
+            const overflow = textEl.scrollHeight - availableTextHeight(side, textEl);
+            if (overflow > 1) required = Math.max(required, side.clientHeight + overflow + 2);
+        });
+
+        const maxHeight = Math.max(380, Math.round(window.innerHeight * 0.92));
+        required = Math.min(required, maxHeight);
+
+        if (required > currentHeight + 1) {
+            flashcardScene.style.height = required + 'px';
+            fitCardText(frontText, frontSide, 'term', false);
+            fitCardText(backText, backSide, 'def', false);
+        }
+
+        // Maksimum hündürlükdən sonra da sığmırsa, yalnız o zaman ölçünü
+        // oxunaqlı minimuma qədər azalt.
+        fitCardText(frontText, frontSide, 'term', true);
+        fitCardText(backText, backSide, 'def', true);
+    }
+
+    let refitFrame = null;
+    let refitTimer = null;
+    let refitNeedsReset = false;
+    function scheduleRefit(resetHeight) {
+        if (resetHeight) refitNeedsReset = true;
+        if (refitFrame) cancelAnimationFrame(refitFrame);
+        if (refitTimer) clearTimeout(refitTimer);
+        const run = function () {
+            refitFrame = null;
+            clearTimeout(refitTimer);
+            refitTimer = null;
+            const reset = refitNeedsReset;
+            refitNeedsReset = false;
+            refitCardText(reset);
+        };
+        refitFrame = requestAnimationFrame(run);
+        // Gizli/arxa plandakı tablarda requestAnimationFrame dayandığı üçün fallback.
+        refitTimer = setTimeout(run, 80);
+    }
+
+    function updateCard() {
+        updateStarSummary();
+
+        // Filtr nəticəsi boşdursa — boş kart əvəzinə aydın mesaj göstərilir
+        if (!deck.length) {
+            flashcardScene.classList.add('d-none');
+            completionScreen.classList.add('d-none');
+            if (progressBlock) progressBlock.classList.add('d-none');
+            if (cardControls) cardControls.classList.add('d-none');
+            if (studyRating) studyRating.classList.add('d-none');
+            if (masteryLine) masteryLine.classList.add('d-none');
+            if (starredEmpty) starredEmpty.classList.toggle('d-none', !starredOnly);
+            syncStarButtons(null);
+            return;
+        }
+
+        if (starredEmpty) starredEmpty.classList.add('d-none');
+        if (progressBlock) progressBlock.classList.remove('d-none');
+        if (cardControls) cardControls.classList.remove('d-none');
+        if (studyRating) studyRating.classList.remove('d-none');
+        if (masteryLine) masteryLine.classList.remove('d-none');
+
+        if (currentIndex >= deck.length) {
+            flashcardScene.classList.add('d-none');
+            completionScreen.classList.remove('d-none');
+            if (studyRating) studyRating.classList.add('d-none');
+            if (masteryLine) masteryLine.classList.add('d-none');
+            return;
+        }
+
+        flashcardScene.classList.remove('d-none');
+        completionScreen.classList.add('d-none');
+
+        // Reset flip
+        isFlipped = false;
+        flashcard.classList.remove('is-flipped');
+
+        const card = deck[currentIndex];
+        frontText.innerHTML = card.term_html || card.term;
+        backText.innerHTML = card.definition_html || card.definition;
+        const imageSide = card.image_side === 'back' ? 'back' : 'front';
+        if (frontImage) {
+            if (card.image_url && imageSide === 'front') {
+                frontImage.src = card.image_url;
+                frontImage.classList.remove('d-none');
+            } else {
+                frontImage.classList.add('d-none');
+                frontImage.removeAttribute('src');
+            }
+        }
+        if (backImage) {
+            if (card.image_url && imageSide === 'back') {
+                backImage.src = card.image_url;
+                backImage.classList.remove('d-none');
+            } else {
+                backImage.classList.add('d-none');
+                backImage.removeAttribute('src');
+            }
+        }
+        updateMastery(card);
+        syncStarButtons(card);
+        // İlk ölçməni dərhal apar; sonra layout/şəkil yüklənməsi üçün təkrar yoxla.
+        refitCardText(true);
+        scheduleRefit();
+
+        counterText.textContent = `${currentIndex + 1} / ${deck.length}`;
+        const pct = ((currentIndex + 1) / deck.length) * 100;
+        progressFill.style.width = `${pct}%`;
+    }
+
+    function toggleFlip() {
+        isFlipped = !isFlipped;
+        flashcard.classList.toggle('is-flipped');
+        scheduleRefit();
+    }
+
+    function speakText(text) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = TTS_LANG;
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    // Flip Card Click & Button
+    flashcard.addEventListener('click', function(e) {
+        if (e.target.closest('.audio-btn')) return;
+        if (e.target.closest('.star-btn')) return;
+        if (e.target.closest('.quick-edit-btn')) return;
+        toggleFlip();
+    });
+    flipBtn.addEventListener('click', toggleFlip);
+
+    // ── Mastery qeydiyyatı ──────────────────────────────────────────
+    let progressLocked = false;
+    function recordProgress(correct, advance) {
+        const card = currentCard();
+        if (!card || progressLocked) return;
+        progressLocked = true;
+
+        fetch(PROGRESS_URL, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': CSRF_TOKEN,
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: new URLSearchParams({
+                card_id: card.id,
+                correct: correct ? '1' : '0',
+                mode: MODE
+            }).toString()
+        })
+        .then(function (resp) {
+            if (!resp.ok) throw new Error('Progress yenilənmədi');
+            return resp.json();
+        })
+        .then(function (data) {
+            card.mastery = data.mastery;
+            card.level = data.level;
+            card.level_label = data.level_label;
+            updateMastery(card);
+            if (advance) {
+                if (currentIndex < deck.length - 1) currentIndex++;
+                else currentIndex = deck.length;
+                updateCard();
+            }
+        })
+        .catch(function () {})
+        .finally(function () { progressLocked = false; });
+    }
+
+    if (rateKnownBtn) {
+        rateKnownBtn.addEventListener('click', function () { recordProgress(true, true); });
+    }
+    if (rateAgainBtn) {
+        rateAgainBtn.addEventListener('click', function () { recordProgress(false, false); });
+    }
+
+    // ── Ulduz (favori) ────────────────────────────────────────────────
+    function setStarButtonsDisabled(disabled) {
+        starButtons.forEach(function(btn) { btn.disabled = disabled; });
+    }
+
+    function toggleStar() {
+        const card = currentCard();
+        if (!card) return;
+
+        setStarButtonsDisabled(true);
+
+        fetch(STAR_URL, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': CSRF_TOKEN,
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: new URLSearchParams({ card_id: card.id }).toString()
+        })
+        .then(function(resp) {
+            if (!resp.ok) throw new Error('Ulduz statusu yenilənmədi');
+            return resp.json();
+        })
+        .then(function(data) {
+            card.starred = !!data.is_starred;
+            syncStarButtons(card);
+            updateStarSummary();
+
+            if (starredOnly) {
+                // Filtr aktivdirsə siyahı dərhal yenilənməlidir
+                deck = deck.filter(function(c) { return c.starred; });
+                if (currentIndex > deck.length - 1) {
+                    currentIndex = Math.max(deck.length - 1, 0);
+                }
+                updateCard();
+            }
+        })
+        .catch(function() {
+            // Şəbəkə xətası → kartın əvvəlki vəziyyəti saxlanılır
+            syncStarButtons(card);
+        })
+        .finally(function() {
+            setStarButtonsDisabled(false);
+        });
+    }
+
+    starButtons.forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            toggleStar();
+        });
+    });
+
+    // ── Sürətli redaktə ───────────────────────────────────────────────
+    function addQuickOption(value) {
+        if (!qeOptionsList) return;
+        const row = document.createElement('div');
+        row.className = 'input-group input-group-sm qe-option-row';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'form-control form-control-sm qe-option-input';
+        input.maxLength = 200;
+        input.placeholder = 'Yanlış variant';
+        input.value = value || '';
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-outline-glass text-danger qe-option-remove';
+        remove.title = 'Variantı sil';
+        remove.setAttribute('aria-label', 'Variantı sil');
+        remove.innerHTML = '<i class="fa-solid fa-trash"></i>';
+        remove.addEventListener('click', function () { row.remove(); });
+
+        row.appendChild(input);
+        row.appendChild(remove);
+        qeOptionsList.appendChild(row);
+    }
+
+    function collectQuickOptions() {
+        if (!qeOptionsList || !qeCustomOptions) return;
+        const values = [];
+        qeOptionsList.querySelectorAll('.qe-option-input').forEach(function (input) {
+            const value = input.value.trim();
+            if (value) values.push(value);
+        });
+        qeCustomOptions.value = JSON.stringify(values);
+    }
+
+    function showQuickErrors(errors) {
+        if (!qeErrors) return;
+        qeErrors.replaceChildren();
+        const messages = [];
+        if (Array.isArray(errors)) {
+            messages.push.apply(messages, errors);
+        } else if (errors && typeof errors === 'object') {
+            Object.keys(errors).forEach(function (field) {
+                (errors[field] || []).forEach(function (message) { messages.push(message); });
+            });
+        }
+        if (!messages.length) messages.push('Yadda saxlamaq alınmadı. Yenidən cəhd edin.');
+        messages.forEach(function (message) {
+            const line = document.createElement('div');
+            line.textContent = message;
+            qeErrors.appendChild(line);
+        });
+        qeErrors.classList.remove('d-none');
+    }
+
+    function showQuickImage(url) {
+        if (!qeImagePreview || !qeImagePreviewWrap) return;
+        if (url) {
+            qeImagePreview.src = url;
+            qeImagePreviewWrap.classList.remove('d-none');
+        } else {
+            qeImagePreview.removeAttribute('src');
+            qeImagePreviewWrap.classList.add('d-none');
+        }
+    }
+
+    function openQuickEdit() {
+        const card = currentCard();
+        if (!card || !quickEditModal) return;
+
+        qeTerm.value = card.term || '';
+        qeDefinition.value = card.definition || '';
+        qeAccepted.value = card.accepted_answers || '';
+        qeImageSide.value = card.image_side === 'back' ? 'back' : 'front';
+        qePosition.value = card.position || 0;
+        qeImage.value = '';
+        qeImageClear.checked = false;
+        showQuickImage(card.image_url || '');
+
+        qeOptionsList.innerHTML = '';
+        (card.custom_options || []).forEach(function (option) { addQuickOption(option); });
+        addQuickOption('');
+
+        qeErrors.classList.add('d-none');
+        qeErrors.replaceChildren();
+        qeSaveBtn.disabled = false;
+        quickEditModal.show();
+    }
+
+    quickEditButtons.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            openQuickEdit();
+        });
+    });
+
+    if (qeAddOption) {
+        qeAddOption.addEventListener('click', function () {
+            addQuickOption('');
+            const inputs = qeOptionsList.querySelectorAll('.qe-option-input');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+        });
+    }
+
+    if (qeOptionsList) {
+        qeOptionsList.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') e.preventDefault();
+        });
+    }
+
+    if (qeImage) {
+        qeImage.addEventListener('change', function () {
+            const file = qeImage.files && qeImage.files[0];
+            if (file && /^image\//.test(file.type)) {
+                qeImageClear.checked = false;
+                showQuickImage(URL.createObjectURL(file));
+            }
+        });
+    }
+
+    if (quickEditForm) {
+        quickEditForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const card = currentCard();
+            if (!card || !quickEditModal) return;
+
+            if (!qeTerm.value.trim() || !qeDefinition.value.trim()) {
+                showQuickErrors(['Termin və tərif boş ola bilməz.']);
+                return;
+            }
+
+            collectQuickOptions();
+            const url = QUICK_EDIT_URL_BASE.replace(/0\/edit\/$/, card.id + '/edit/');
+            const payload = new FormData(quickEditForm);
+
+            qeSaveBtn.disabled = true;
+            qeErrors.classList.add('d-none');
+
+            fetch(url, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': CSRF_TOKEN },
+                body: payload
+            })
+            .then(function (resp) {
+                return resp.json().then(function (body) {
+                    return { ok: resp.ok, body: body };
+                });
+            })
+            .then(function (result) {
+                if (!result.ok || !result.body.ok) {
+                    showQuickErrors(result.body.errors);
+                    qeSaveBtn.disabled = false;
+                    return;
+                }
+                const wasFlipped = isFlipped;
+                Object.assign(card, result.body.card);
+                updateCard();
+                if (wasFlipped) {
+                    isFlipped = true;
+                    flashcard.classList.add('is-flipped');
+                    scheduleRefit();
+                }
+                qeSaveBtn.disabled = false;
+                quickEditModal.hide();
+            })
+            .catch(function () {
+                showQuickErrors(['Şəbəkə xətası. Dəyişikliklər yadda saxlanmadı.']);
+                qeSaveBtn.disabled = false;
+            });
+        });
+    }
+
+    // ── Filtr düymələri ───────────────────────────────────────────────
+    if (filterAllBtn) {
+        filterAllBtn.addEventListener('click', function() {
+            if (!starredOnly) return;
+            starredOnly = false;
+            syncFilterButtons();
+            buildDeck();
+        });
+    }
+
+    if (filterStarredBtn) {
+        filterStarredBtn.addEventListener('click', function() {
+            if (starredOnly) return;
+            starredOnly = true;
+            syncFilterButtons();
+            buildDeck();
+        });
+    }
+
+    if (starredEmptyAllBtn) {
+        starredEmptyAllBtn.addEventListener('click', function() {
+            starredOnly = false;
+            syncFilterButtons();
+            buildDeck();
+        });
+    }
+
+    // Prev / Next
+    prevBtn.addEventListener('click', function() {
+        if (currentIndex > 0) {
+            currentIndex--;
+            updateCard();
+        }
+    });
+
+    nextBtn.addEventListener('click', function() {
+        if (currentIndex < deck.length - 1) {
+            currentIndex++;
+            updateCard();
+        } else {
+            currentIndex = deck.length;
+            updateCard();
+        }
+    });
+
+    // Shuffle (yalnız cari filtr siyahısı qarışdırılır)
+    shuffleBtn.addEventListener('click', function() {
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        currentIndex = 0;
+        updateCard();
+    });
+
+    // Restart
+    if (restartBtn) {
+        restartBtn.addEventListener('click', function() {
+            currentIndex = 0;
+            updateCard();
+        });
+    }
+
+    // TTS Speech
+    document.getElementById('tts-front-btn').addEventListener('click', function(e) {
+        e.stopPropagation();
+        const card = currentCard();
+        if (card) speakText(card.term_plain || card.term);
+    });
+    document.getElementById('tts-back-btn').addEventListener('click', function(e) {
+        e.stopPropagation();
+        const card = currentCard();
+        if (card) speakText(card.definition_plain || card.definition);
+    });
+
+    // Keyboard navigation
+    document.addEventListener('keydown', function(e) {
+        if (quickEditModalEl && quickEditModalEl.classList.contains('show')) return;
+        if (e.key === 'ArrowLeft') {
+            prevBtn.click();
+        } else if (e.key === 'ArrowRight') {
+            nextBtn.click();
+        } else if (e.key === ' ' || e.code === 'Space') {
+            if (e.target.closest('button, a, input, textarea, select')) return;
+            e.preventDefault();
+            toggleFlip();
+        }
+    });
+
+    // Ölçü dəyişdikdə mətni yenidən kart ölçüsünə uyğunlaşdır.
+    window.addEventListener('resize', function () { scheduleRefit(true); });
+    if (window.ResizeObserver && flashcardScene) {
+        new ResizeObserver(function () { scheduleRefit(); }).observe(flashcardScene);
+    }
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { scheduleRefit(true); }).catch(function () {});
+    }
+    [frontImage, backImage].forEach(function (img) {
+        if (img) img.addEventListener('load', function () { scheduleRefit(true); });
+    });
+    flashcard.addEventListener('transitionend', function () { scheduleRefit(); });
+
+    // Init first card
+    syncFilterButtons();
+    updateCard();
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% load li_extras %}
+
+{% block title %}Statistika · LI{% endblock %}
+
+{% block content %}
+<div class="container my-3">
+    <div class="page-head">
+        <div>
+            <span class="eyebrow"><span class="dot"></span> Öyrənmə analitikası</span>
+            <h1>Statistika</h1>
+            <p class="lead-muted mb-0">Mənimsəmə, gündəlik hədəf və son fəaliyyət.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'home' %}" class="btn btn-outline-glass btn-sm"><i class="fa-solid fa-layer-group me-1"></i> Dəstlər</a>
+            <a href="{% url 'profile' %}" class="btn btn-outline-glass btn-sm"><i class="fa-solid fa-user-gear me-1"></i> Profil</a>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-tile accent">
+            <i class="fa-solid fa-fire icon"></i>
+            <b>{{ daily.streak }}</b>
+            <span>Günlük seriya</span>
+        </div>
+        <div class="stat-tile success">
+            <i class="fa-solid fa-bullseye icon"></i>
+            <b>{{ daily.today_cards }}<small class="fs-6 text-muted"> / {{ daily.daily_goal }}</small></b>
+            <span>Bugünkü hədəf</span>
+        </div>
+        <div class="stat-tile">
+            <i class="fa-solid fa-gauge-high icon"></i>
+            <b>{{ stats.avg_mastery }}%</b>
+            <span>Orta mənimsəmə</span>
+        </div>
+        <div class="stat-tile warn">
+            <i class="fa-solid fa-bullseye icon"></i>
+            <b>{{ stats.due_count }}</b>
+            <span>Təkrara hazır</span>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-7">
+            <div class="glass-card p-4 mb-4">
+                <div class="section-title">
+                    <h2>Son 14 gün</h2>
+                    <span class="hint">Hər sütun bir gün</span>
+                </div>
+                <div class="activity-chart">
+                    {% for d in stats.activity_days %}
+                        <div class="activity-day {% if forloop.last %}today{% endif %}" title="{{ d.label }} · {{ d.total }} cavab">
+                            <div class="activity-bar {% if d.total == 0 %}empty{% endif %}" style="height: {{ d.pct }}%;"></div>
+                            <small>{{ d.label }}</small>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="glass-card p-4 mb-4">
+                <div class="section-title">
+                    <h2>Mənimsəmə bölgüsü</h2>
+                    <span class="hint">{{ stats.total_cards }} kart</span>
+                </div>
+                <div class="level-list">
+                    {% for row in stats.level_rows %}
+                        <div class="level-row">
+                            <span>{{ row.label }}</span>
+                            <div class="level-track"><i class="{{ row.class }}" style="width: {% widthratio row.count stats.total_cards 100 %}%;"></i></div>
+                            <strong>{{ row.count }}</strong>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="glass-card p-4">
+                <div class="section-title">
+                    <h2>Dəstlər üzrə tərəqqi</h2>
+                    <span class="hint">{{ stats.sets|length }} dəst</span>
+                </div>
+                {% if stats.sets %}
+                    <div class="set-progress-list">
+                        {% for s in stats.sets %}
+                            <div class="set-progress-row">
+                                <a href="{% url 'study' s.id %}" title="{{ s.title }}">{{ s.title }}</a>
+                                <div class="bar"><i style="width: {{ s.set_pct }}%;"></i></div>
+                                <b>{{ s.studied_count }}/{{ s.card_count }}</b>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">Hələ dəst yoxdur. İlk dəstinizi yaradın.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="glass-card p-4 mb-4">
+                <div class="section-title">
+                    <h2>Gündəlik hədəf</h2>
+                    <span class="hint">30 gün: {{ stats.period_correct }}/{{ stats.period_total }} düzgün</span>
+                </div>
+                <div class="daily-widget">
+                    <div class="daily-ring" style="--pct: {{ daily.daily_pct }};">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                    <div>
+                        <b>{{ daily.today_cards }} / {{ daily.daily_goal }} kart</b>
+                        <span>{% if daily.goal_met %}Hədəf tamamlandı{% else %}Davam edin — {{ daily.daily_pct }}%{% endif %}</span>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3 text-muted small">
+                    <span>30 günlük dəqiqlik</span>
+                    <strong class="text-white">{{ stats.accuracy }}%</strong>
+                </div>
+                <div class="progress-bar-custom mt-2">
+                    <div class="progress-bar-fill" style="width: {{ stats.accuracy }}%;"></div>
+                </div>
+            </div>
+
+            <div class="glass-card p-4 mb-4">
+                <div class="section-title">
+                    <h2>Ümumi göstəricilər</h2>
+                </div>
+                <div class="d-flex flex-column gap-3">
+                    <div class="d-flex justify-content-between"><span class="text-muted small">Öyrənilən kart</span><strong class="text-white">{{ stats.studied_cards }}</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted small">Mənimsənilən</span><strong class="text-success">{{ stats.mastered_cards }}</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted small">Yeni kart</span><strong class="text-white">{{ stats.new_cards }}</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted small">Ən uzun seriya</span><strong class="text-warning">{{ daily.longest_streak }} gün</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted small">Ümumi öyrənmə günü</span><strong class="text-white">{{ stats.profile.total_study_days }}</strong></div>
+                </div>
+            </div>
+
+            <div class="glass-card p-4">
+                <div class="section-title">
+                    <h2>Son fəaliyyət</h2>
+                </div>
+                {% if stats.recent_events %}
+                    <div class="recent-list">
+                        {% for e in stats.recent_events %}
+                            <div class="recent-row">
+                                <div class="min-w-0">
+                                    <div class="term">{{ e.card.term|plain_rich|truncatechars:36 }}</div>
+                                    <div class="meta">{{ e.set.title|truncatechars:28 }} · {{ e.get_mode_display }}</div>
+                                </div>
+                                <div>
+                                    {% if e.is_correct %}
+                                        <i class="fa-solid fa-circle-check ok"></i>
+                                    {% else %}
+                                        <i class="fa-solid fa-circle-xmark bad"></i>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">Hələ fəaliyyət yoxdur. Flashcard və ya testlə başlayın.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

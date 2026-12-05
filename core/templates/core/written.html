@@ -1,0 +1,521 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ set.title }} - Yazılı Test · LI{% endblock %}
+
+{% block extra_css %}
+{% endblock %}
+
+{% block content %}
+<div class="container my-3" style="max-width: 820px;">
+    <!-- Top Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+        <div>
+            <a href="{% url 'test_setup' set.id %}{% if setup_query %}?{{ setup_query }}{% endif %}" class="btn btn-outline-glass btn-sm mb-2">
+                <i class="fa-solid fa-arrow-left me-1"></i> Ayarlara Qayıt
+            </a>
+            <h1 class="fw-bold mb-0 text-white">
+                <i class="fa-solid fa-keyboard text-info me-2"></i> {{ set.title }}
+            </h1>
+            <span class="badge-mode mt-2 d-inline-block">
+                <i class="fa-solid fa-keyboard me-1"></i> Yazılı Rejim
+                · {% if direction == 'def_to_term' %}Tərif → Termin{% else %}Termin → Tərif{% endif %}
+                {% if order == 'sequential' %}
+                    · <i class="fa-solid fa-arrow-down-1-9 mx-1"></i>Ardıcıllıqla
+                {% else %}
+                    · <i class="fa-solid fa-shuffle mx-1"></i>Qarışıq
+                {% endif %}
+                {% if starred_only %}
+                    · <i class="fa-solid fa-star mx-1"></i>Yalnız ulduzlu
+                {% endif %}
+                {% if ranges %}
+                    · <i class="fa-solid fa-filter mx-1"></i>{{ selected_count }} sual · aralıq: {{ ranges }}
+                {% endif %}
+            </span>
+        </div>
+
+        <div class="d-flex gap-2">
+            <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-30 px-3 py-2 fs-6">
+                <i class="fa-solid fa-check me-1"></i> Düzgün: <span id="correct-count">0</span>
+            </span>
+            <span class="badge bg-danger bg-opacity-20 text-danger border border-danger border-opacity-30 px-3 py-2 fs-6">
+                <i class="fa-solid fa-xmark me-1"></i> Səhv: <span id="wrong-count">0</span>
+            </span>
+        </div>
+    </div>
+
+    <!-- Written Question Container -->
+    <div id="written-container">
+        <!-- Progress Bar -->
+        <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small">Sual <span id="question-num">1</span> / <span id="total-num">{{ total_questions }}</span></span>
+                <span id="quiz-pct-text" class="fw-bold text-info">0%</span>
+            </div>
+            <div class="progress-bar-custom">
+                <div id="quiz-progress-fill" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+        </div>
+
+        <!-- Question Card -->
+        <div class="glass-card p-4 p-md-5 mb-4 text-center">
+            <span class="text-uppercase text-muted small fw-bold mb-2 d-block" id="prompt-label">Termin</span>
+            <img id="question-image" class="question-image d-none" alt="">
+            <h2 class="fw-bold text-white mb-2 rich-content" id="question-term" style="font-size: 2.2rem;">...</h2>
+            <p class="text-muted small mb-0">Cavabı aşağıdakı xanaya yazın və <b>Enter</b> və ya <b>Yoxla</b> düyməsini basın.</p>
+        </div>
+
+        <!-- Answer Form -->
+        <form id="answer-form" autocomplete="off" novalidate>
+            {% csrf_token %}
+            <div class="mb-3">
+                <input type="text" id="answer-input" class="form-control written-input" placeholder="Cavabınızı buraya yazın..." autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <div class="d-grid">
+                <button type="submit" id="submit-btn" class="btn btn-gradient-primary py-2 fw-bold">
+                    <i class="fa-solid fa-paper-plane me-2"></i> Yoxla
+                </button>
+            </div>
+        </form>
+
+        <!-- Feedback -->
+        <div id="feedback" class="feedback-box p-3 p-md-4 mt-3 d-none">
+            <div class="d-flex align-items-start gap-3">
+                <i id="feedback-icon" class="fa-solid fa-circle-check fs-3 text-success"></i>
+                <div class="flex-grow-1">
+                    <div id="feedback-title" class="fw-bold mb-1"></div>
+                    <div id="feedback-answer" class="small text-muted"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Actions after answering -->
+        <div id="post-actions" class="d-flex justify-content-between align-items-center gap-2 mt-3 d-none">
+            <button type="button" id="try-again-btn" class="btn btn-outline-glass px-4 d-none">
+                <i class="fa-solid fa-rotate-left me-2"></i> Təkrar cəhd et
+            </button>
+            <button type="button" id="next-btn" class="btn btn-gradient-primary px-4 ms-auto">
+                Növbəti Sual <i class="fa-solid fa-arrow-right ms-2"></i>
+            </button>
+        </div>
+    </div>
+    <!-- Results Screen -->
+    <div id="written-results" class="d-none my-4">
+        <div class="glass-card p-4 p-md-5 text-center mb-4">
+            <div class="mb-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle p-4" style="width:100px;height:100px;background:rgba(99,102,241,0.18);">
+                    <i class="fa-solid fa-trophy text-warning fs-1"></i>
+                </div>
+            </div>
+            <h2 class="fw-bold text-white mb-1" id="results-title">Tur Yekunlaşdı!</h2>
+            <p class="text-muted mb-4" id="results-subtitle">Nəticələriniz aşağıdakı kimidir.</p>
+
+            <div class="row g-3 justify-content-center mb-4">
+                <div class="col-6 col-md-3">
+                    <div class="stat-box">
+                        <span class="text-muted d-block small mb-1">Ümumi sual</span>
+                        <h3 class="fw-bold text-white mb-0" id="result-total">0</h3>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="stat-box">
+                        <span class="text-muted d-block small mb-1">Düzgün</span>
+                        <h3 class="fw-bold text-success mb-0" id="result-correct">0</h3>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="stat-box">
+                        <span class="text-muted d-block small mb-1">Səhv</span>
+                        <h3 class="fw-bold text-danger mb-0" id="result-wrong">0</h3>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="stat-box">
+                        <span class="text-muted d-block small mb-1">Dəqiqlik</span>
+                        <h3 class="fw-bold text-info mb-0" id="result-accuracy">0%</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Overall progress -->
+            <div class="text-start mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small">Ümumi tərəqqi (bütün test sessiyası)</span>
+                    <span class="fw-bold text-success small" id="overall-text">0 / 0</span>
+                </div>
+                <div class="progress-bar-custom">
+                    <div id="overall-fill" class="progress-bar-fill" style="width:0%;"></div>
+                </div>
+            </div>
+
+            <div id="completion-box" class="alert d-none" role="alert" style="background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.4);color:#6ee7b7;">
+                <i class="fa-solid fa-circle-check me-2"></i>
+                <b>Təbrik edirik!</b> Bütün sözləri düzgün cavablandırdınız.
+            </div>
+
+            <!-- Round history -->
+            <div id="history-wrap" class="text-start mt-4 d-none">
+                <h6 class="text-muted text-uppercase small fw-bold mb-2">Tur tarixçəsi</h6>
+                <div id="history-list" class="d-flex flex-column gap-2"></div>
+            </div>
+
+            <!-- Buttons -->
+            <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
+                <button type="button" id="retry-btn" class="btn btn-gradient-primary px-4 d-none">
+                    <i class="fa-solid fa-rotate-right me-2"></i> Səhv Cavabları Təkrar Et
+                </button>
+                <button type="button" id="restart-btn" class="btn btn-outline-glass px-4">
+                    <i class="fa-solid fa-arrows-rotate me-2"></i> Testi Yenidən Başlat
+                </button>
+                <a href="{% url 'test_setup' set.id %}{% if setup_query %}?{{ setup_query }}{% endif %}" class="btn btn-outline-glass px-4">
+                    <i class="fa-solid fa-sliders me-2"></i> Ayarlar
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // ── Data ──
+    const allQuestions = {{ questions_json|safe }};
+    const TOTAL = allQuestions.length;
+    const CHECK_URL = "{% url 'check_answer' %}";
+    const CSRF_TOKEN = "{{ csrf_token }}";
+
+    const questionById = {};
+    allQuestions.forEach(function (q) { questionById[q.card_id] = q; });
+
+    // ── Sessiya vəziyyəti ──
+    const mastered = new Set();   // hər hansı turda düzgün cavablandırılan kartlar
+    let roundQueue = [];
+    let roundIndex = 0;
+    let roundCorrect = 0;
+    let roundWrongIds = [];       // bu turda səhv cavablandırılan kartlar
+    let roundLabel = '';
+    let roundHistory = [];
+
+    let answerLocked = false;     // cari sual üçün göndəriş kilidi (duplikat qarşısı)
+    let resultRecorded = false;   // cari sual üçün nəticə artıq yazılıb?
+
+    // ── DOM ──
+    const writtenContainer = document.getElementById('written-container');
+    const writtenResults = document.getElementById('written-results');
+    const termElem = document.getElementById('question-term');
+    const questionNum = document.getElementById('question-num');
+    const totalNum = document.getElementById('total-num');
+    const quizPctText = document.getElementById('quiz-pct-text');
+    const progressFill = document.getElementById('quiz-progress-fill');
+    const answerForm = document.getElementById('answer-form');
+    const answerInput = document.getElementById('answer-input');
+    const submitBtn = document.getElementById('submit-btn');
+    const feedbackBox = document.getElementById('feedback');
+    const feedbackIcon = document.getElementById('feedback-icon');
+    const feedbackTitle = document.getElementById('feedback-title');
+    const feedbackAnswer = document.getElementById('feedback-answer');
+    const postActions = document.getElementById('post-actions');
+    const tryAgainBtn = document.getElementById('try-again-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const correctCountElem = document.getElementById('correct-count');
+    const wrongCountElem = document.getElementById('wrong-count');
+    const retryBtn = document.getElementById('retry-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    // ── Köməkçilər ──
+    function updateHeaderCounters() {
+        correctCountElem.textContent = roundCorrect;
+        wrongCountElem.textContent = roundWrongIds.length;
+    }
+
+    function setNextLabel() {
+        const isLast = (roundIndex + 1) >= roundQueue.length;
+        nextBtn.innerHTML = isLast
+            ? 'Nəticələrə bax <i class="fa-solid fa-flag-checkered ms-2"></i>'
+            : 'Növbəti Sual <i class="fa-solid fa-arrow-right ms-2"></i>';
+    }
+
+    function startRound(queue, label) {
+        roundQueue = queue.slice();
+        roundIndex = 0;
+        roundCorrect = 0;
+        roundWrongIds = [];
+        roundLabel = label;
+
+        writtenResults.classList.add('d-none');
+        writtenContainer.classList.remove('d-none');
+        updateHeaderCounters();
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        if (roundIndex >= roundQueue.length) {
+            finishRound();
+            return;
+        }
+
+        answerLocked = false;
+        resultRecorded = false;
+
+        answerForm.classList.remove('d-none');
+        feedbackBox.classList.add('d-none');
+        feedbackBox.classList.remove('correct', 'wrong');
+        postActions.classList.add('d-none');
+        tryAgainBtn.classList.add('d-none');
+
+        answerInput.value = '';
+        answerInput.disabled = false;
+        answerInput.classList.remove('is-correct', 'is-wrong');
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('d-none');
+
+        const q = roundQueue[roundIndex];
+        termElem.innerHTML = q.prompt_html || q.prompt || q.term || '';
+        var promptLabel = document.getElementById('prompt-label');
+        if (promptLabel) promptLabel.textContent = q.prompt_label || 'Termin';
+        var questionImage = document.getElementById('question-image');
+        if (questionImage) {
+            if (q.image_url) { questionImage.src = q.image_url; questionImage.classList.remove('d-none'); }
+            else { questionImage.classList.add('d-none'); questionImage.removeAttribute('src'); }
+        }
+        questionNum.textContent = roundIndex + 1;
+        totalNum.textContent = roundQueue.length;
+
+        const pct = roundQueue.length ? Math.round((roundIndex / roundQueue.length) * 100) : 0;
+        quizPctText.textContent = pct + '%';
+        progressFill.style.width = pct + '%';
+
+        setNextLabel();
+        answerInput.focus();
+    }
+
+    function recordCorrect(q) {
+        if (resultRecorded) return;
+        resultRecorded = true;
+        roundCorrect++;
+        mastered.add(q.card_id);
+        updateHeaderCounters();
+    }
+
+    function recordWrong(q) {
+        if (resultRecorded) return;
+        resultRecorded = true;
+        if (roundWrongIds.indexOf(q.card_id) === -1) {
+            roundWrongIds.push(q.card_id);
+        }
+        updateHeaderCounters();
+    }
+
+    function buildFeedbackAnswer(data) {
+        feedbackAnswer.textContent = '';
+
+        const line = document.createElement('div');
+        line.appendChild(document.createTextNode('Düzgün cavab: '));
+        const strong = document.createElement('span');
+        strong.className = 'text-white fw-bold';
+        strong.innerHTML = data.correct_answer_html || data.correct_answer;
+        line.appendChild(strong);
+        feedbackAnswer.appendChild(line);
+
+        if (data.accepted_answers && data.accepted_answers.length > 1) {
+            const alt = document.createElement('div');
+            alt.className = 'mt-1';
+            alt.textContent = 'Qəbul edilən variantlar: ' + data.accepted_answers.join(' · ');
+            feedbackAnswer.appendChild(alt);
+        }
+    }
+
+    function handleAnswer(q, data) {
+        feedbackBox.classList.remove('d-none', 'correct', 'wrong');
+        postActions.classList.remove('d-none');
+        submitBtn.disabled = true;
+
+        if (data.correct) {
+            recordCorrect(q);
+            answerInput.classList.add('is-correct');
+            answerInput.disabled = true;
+            feedbackBox.classList.add('correct');
+            feedbackIcon.className = 'fa-solid fa-circle-check fs-3 text-success';
+            feedbackTitle.className = 'fw-bold mb-1 text-success';
+            feedbackTitle.textContent = 'Düzdür!';
+            buildFeedbackAnswer(data);
+            tryAgainBtn.classList.add('d-none');
+        } else {
+            recordWrong(q);
+            answerInput.classList.add('is-wrong');
+            answerInput.disabled = true;
+            feedbackBox.classList.add('wrong');
+            feedbackIcon.className = 'fa-solid fa-circle-xmark fs-3 text-danger';
+            feedbackTitle.className = 'fw-bold mb-1 text-danger';
+            feedbackTitle.textContent = 'Səhvdir.';
+            buildFeedbackAnswer(data);
+            tryAgainBtn.classList.remove('d-none');
+        }
+    }
+    answerForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        // Duplikat göndərişin qarşısını al
+        if (answerLocked) return;
+
+        const q = roundQueue[roundIndex];
+        if (!q) return;
+
+        const raw = answerInput.value;
+        if (!raw || !raw.trim()) {
+            answerInput.classList.add('shake');
+            setTimeout(function () { answerInput.classList.remove('shake'); }, 450);
+            answerInput.focus();
+            return;
+        }
+
+        answerLocked = true;
+        submitBtn.disabled = true;
+
+        try {
+            const fd = new FormData();
+            fd.append('card_id', q.card_id);
+            fd.append('answer', raw);
+            fd.append('direction', q.direction || 'term_to_def');
+            fd.append('mode', 'written');
+
+            const resp = await fetch(CHECK_URL, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': CSRF_TOKEN,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: fd
+            });
+
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            handleAnswer(q, data);
+        } catch (err) {
+            answerLocked = false;
+            submitBtn.disabled = false;
+            feedbackBox.classList.remove('d-none', 'correct', 'wrong');
+            feedbackIcon.className = 'fa-solid fa-triangle-exclamation fs-3 text-warning';
+            feedbackTitle.className = 'fw-bold mb-1 text-warning';
+            feedbackTitle.textContent = 'Bağlantı xətası';
+            feedbackAnswer.textContent = 'Cavabı yoxlamaq mümkün olmadı. Yenidən cəhd edin.';
+            postActions.classList.remove('d-none');
+            tryAgainBtn.classList.add('d-none');
+            setNextLabel();
+        }
+    });
+    // "Təkrar cəhd et": eyni sualı yenidən cavablandır (tur nəticəsi artıq qeyd olunub)
+    tryAgainBtn.addEventListener('click', function () {
+        answerLocked = false;
+        answerInput.disabled = false;
+        answerInput.value = '';
+        answerInput.classList.remove('is-wrong', 'is-correct');
+        submitBtn.disabled = false;
+        feedbackBox.classList.add('d-none');
+        postActions.classList.add('d-none');
+        answerInput.focus();
+    });
+
+    nextBtn.addEventListener('click', function () {
+        roundIndex++;
+        loadQuestion();
+    });
+
+    function renderHistory() {
+        const wrap = document.getElementById('history-wrap');
+        const list = document.getElementById('history-list');
+        list.textContent = '';
+
+        if (roundHistory.length <= 1) {
+            wrap.classList.add('d-none');
+            return;
+        }
+        wrap.classList.remove('d-none');
+
+        roundHistory.forEach(function (h, i) {
+            const row = document.createElement('div');
+            row.className = 'd-flex justify-content-between align-items-center px-3 py-2 rounded-3';
+            row.style.cssText = 'background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);';
+
+            const left = document.createElement('span');
+            left.className = 'small text-white';
+            left.textContent = (i === 0) ? 'İlk tur' : ('Təkrar tur ' + i);
+
+            const right = document.createElement('span');
+            right.className = 'small';
+            const ok = document.createElement('span');
+            ok.className = 'text-success fw-bold';
+            ok.textContent = h.correct;
+            right.appendChild(ok);
+            right.appendChild(document.createTextNode(' / ' + h.total + ' (' + h.accuracy + '%)'));
+
+            row.appendChild(left);
+            row.appendChild(right);
+            list.appendChild(row);
+        });
+    }
+
+    function finishRound() {
+        const total = roundQueue.length;
+        const correct = roundCorrect;
+        const wrong = roundWrongIds.length;
+        const accuracy = total ? Math.round((correct / total) * 100) : 0;
+
+        roundHistory.push({ label: roundLabel, total: total, correct: correct, wrong: wrong, accuracy: accuracy });
+
+        writtenContainer.classList.add('d-none');
+        writtenResults.classList.remove('d-none');
+
+        document.getElementById('result-total').textContent = total;
+        document.getElementById('result-correct').textContent = correct;
+        document.getElementById('result-wrong').textContent = wrong;
+        document.getElementById('result-accuracy').textContent = accuracy + '%';
+
+        const overallPct = TOTAL ? Math.round((mastered.size / TOTAL) * 100) : 0;
+        document.getElementById('overall-text').textContent = mastered.size + ' / ' + TOTAL + ' (' + overallPct + '%)';
+        document.getElementById('overall-fill').style.width = overallPct + '%';
+
+        const allDone = (TOTAL > 0 && mastered.size >= TOTAL);
+        document.getElementById('results-title').textContent = allDone
+            ? 'Bütün sözlər öyrənildi!'
+            : (roundLabel + ' yekunlaşdı!');
+        document.getElementById('results-subtitle').textContent = allDone
+            ? 'Əla! Bütün sözləri düzgün cavablandırdınız.'
+            : 'Nəticələriniz aşağıdakı kimidir.';
+        document.getElementById('completion-box').classList.toggle('d-none', !allDone);
+
+        if (wrong > 0) {
+            retryBtn.classList.remove('d-none');
+        } else {
+            retryBtn.classList.add('d-none');
+        }
+
+        renderHistory();
+    }
+
+    retryBtn.addEventListener('click', function () {
+        // Yalnız bu turda səhv cavablandırılan kartlar (düzgünlər daxil edilmir)
+        const retryQueue = roundWrongIds
+            .map(function (id) { return questionById[id]; })
+            .filter(function (q) { return !!q; });
+
+        if (!retryQueue.length) return;
+        startRound(retryQueue, 'Təkrar tur');
+    });
+
+    restartBtn.addEventListener('click', function () {
+        mastered.clear();
+        roundHistory = [];
+        startRound(allQuestions, 'İlk tur');
+    });
+
+    // ── Testi başlat ──
+    startRound(allQuestions, 'İlk tur');
+});
+</script>
+{% endblock %}
+
+
+
+
+
+

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+db.sqlite3
+
+# Virtual mühit
+venv/
+env/
+.venv/
+
+# Mühit dəyişənləri (Şifrələr)
+.env
+
+# Yedəklər və İstifadəçi məlumatları
+backups/
+data_migration/backups/
+
+# Statik fayllar (əgər varsa)
+staticfiles/
+media/
+# Log faylları
+*.log

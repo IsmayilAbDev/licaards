@@ -1,0 +1,1255 @@
+import random
+import json
+import re
+import unicodedata
+import urllib.parse
+import urllib.request
+from datetime import timedelta
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth import login, logout, authenticate
+from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.core.paginator import Paginator
+from django.db.models import Count, Q, Avg, Sum
+from django.db.models.functions import TruncDate
+from django.http import JsonResponse
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import escape
+from django.utils.safestring import mark_safe
+from django.utils.http import urlencode
+from django.views.decorators.http import require_POST
+from .models import (Set, Card, Folder, Tag, UserProfile, CardProgress,
+                     StudyEvent, register_study_event, LANGUAGE_CHOICES, THEME_CHOICES)
+from .forms import SetForm, CardForm, CardFormSet, FolderForm, UserProfileForm, RegisterForm
+from .templatetags.li_extras import strip_rich_markup
+
+
+def _plain_html(value):
+    """Kart mətnini təhlükəsiz, formatlamasız HTML kimi qaytarır (sətirlər qorunur)."""
+    text = strip_rich_markup(value or '').replace('\r\n', '\n').replace('\r', '\n')
+    return mark_safe('<br>'.join(escape(line) for line in text.split('\n')))
+
+
+def _card_payload(card, progress=None):
+    """Kartı həm flashcard səhifəsi, həm də sürətli redaktə üçün eyni formada qaytarır."""
+    return {
+        'id': card.id,
+        'term': card.term,
+        'definition': card.definition,
+        'term_plain': strip_rich_markup(card.term),
+        'definition_plain': strip_rich_markup(card.definition),
+        'term_html': _plain_html(card.term),
+        'definition_html': _plain_html(card.definition),
+        'accepted_answers': card.accepted_answers or '',
+        'custom_options': list(card.custom_options or []),
+        'position': card.position,
+        'image_url': card.image.url if card.image else '',
+        'image_side': card.image_side or 'front',
+        'starred': bool(card.is_starred),
+        'mastery': progress.mastery if progress else 0,
+        'level': progress.level if progress else 0,
+        'level_label': progress.level_label if progress else 'Yeni',
+        'attempts': progress.attempts if progress else 0,
+        'accuracy': progress.accuracy if progress else 0,
+    }
+
+
+def _json_for_script(data):
+    r"""JSON-u <script> blokunun içinə təhlükəsiz yerləşdirmək üçün hazırlayır.
+
+    `</` ardıcıllığı `<\/` ilə əvəz olunur ki, kart mətnində təsadüfən
+    `</script>` yazıldıqda brauzer script blokunu vaxtından əvvəl bağlamasın.
+    JSON/JS üçün `\/` etibarlı escape-dir, məlumatın mənası dəyişmir.
+    """
+    return json.dumps(data).replace('</', '<\\/')
+
+
+LANG_BCP47 = {
+    'en': 'en-US', 'az': 'az-AZ', 'tr': 'tr-TR', 'ru': 'ru-RU',
+    'es': 'es-ES', 'de': 'de-DE', 'fr': 'fr-FR', 'it': 'it-IT',
+    'pt': 'pt-PT', 'ar': 'ar-SA', 'zh': 'zh-CN', 'ja': 'ja-JP', 'ko': 'ko-KR',
+}
+
+
+def _profile(user):
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    return profile
+
+
+def _tts_lang(set_obj=None, profile=None):
+    code = (set_obj.language if set_obj and set_obj.language else None) or \
+           (profile.language if profile and profile.language else 'en')
+    return LANG_BCP47.get(code, 'en-US')
+
+
+def _today_stats(user, profile=None):
+    profile = profile or _profile(user)
+    today = timezone.localdate()
+    events = StudyEvent.objects.filter(user=user, created_at__date=today)
+    cards_today = events.values('card_id').distinct().count()
+    correct_today = events.filter(is_correct=True).count()
+    goal = profile.daily_goal_safe
+    streak = profile.streak_count
+    if profile.last_study_date and (today - profile.last_study_date).days > 1:
+        streak = 0
+    return {
+        'today_cards': cards_today,
+        'today_correct': correct_today,
+        'today_total': events.count(),
+        'daily_goal': goal,
+        'daily_pct': min(100, round(cards_today * 100 / goal)) if goal else 0,
+        'streak': streak,
+        'longest_streak': profile.longest_streak,
+        'goal_met': cards_today >= goal,
+    }
+
+
+def _user_stats(user, days=30):
+    profile = _profile(user)
+    now = timezone.now()
+    today = timezone.localdate()
+    start = today - timedelta(days=days - 1)
+
+    events = StudyEvent.objects.filter(user=user)
+    period = events.filter(created_at__date__gte=start)
+    period_total = period.count()
+    period_correct = period.filter(is_correct=True).count()
+
+    total_cards = Card.objects.filter(set__user=user).count()
+    progress_qs = CardProgress.objects.filter(user=user)
+    studied = progress_qs.filter(attempts__gt=0).count()
+    mastered = progress_qs.filter(level__gte=4).count()
+    mastery_total = progress_qs.aggregate(total=Sum('mastery'))['total'] or 0
+    avg_mastery = round(mastery_total / total_cards) if total_cards else 0
+    due_count = progress_qs.filter(next_review__lte=now).exclude(attempts=0).count()
+
+    level_counts = {i: 0 for i in range(6)}
+    for row in progress_qs.values('level').annotate(total=Count('id')):
+        level_counts[row['level']] = row['total']
+    new_cards = max(0, total_cards - studied)
+    # Mastery 0 + cəhd edilmiş kartlar "Öyrənilir" kimi göstərilir.
+    level_counts[1] += level_counts[0]
+    level_counts[0] = new_cards
+
+    level_rows = [
+        {'label': 'Yeni', 'count': level_counts[0], 'class': 'l0'},
+        {'label': 'Öyrənilir', 'count': level_counts[1], 'class': 'l1'},
+        {'label': 'Təkrarda', 'count': level_counts[2], 'class': 'l2'},
+        {'label': 'Yaxşı', 'count': level_counts[3], 'class': 'l3'},
+        {'label': 'Güclü', 'count': level_counts[4], 'class': 'l4'},
+        {'label': 'Mənimsənilib', 'count': level_counts[5], 'class': 'l5'},
+    ]
+
+    activity = {}
+    rows = (events.filter(created_at__date__gte=today - timedelta(days=13))
+            .annotate(day=TruncDate('created_at'))
+            .values('day')
+            .annotate(total=Count('card_id', distinct=True), correct=Count('id', filter=Q(is_correct=True)))
+            .order_by('day'))
+    for row in rows:
+        activity[row['day']] = {'total': row['total'], 'correct': row['correct']}
+
+    activity_days = []
+    for offset in range(13, -1, -1):
+        day = today - timedelta(days=offset)
+        data = activity.get(day, {'total': 0, 'correct': 0})
+        activity_days.append({
+            'date': day,
+            'label': day.strftime('%d.%m'),
+            'total': data['total'],
+            'correct': data['correct'],
+            'pct': min(100, round(data['total'] * 100 / max(1, profile.daily_goal_safe))),
+        })
+
+    set_progress = {}
+    for row in progress_qs.values('card__set').annotate(
+        avg=Avg('mastery'),
+        studied=Count('id', filter=Q(attempts__gt=0)),
+        mastered=Count('id', filter=Q(level__gte=4)),
+    ):
+        set_progress[row['card__set']] = row
+
+    sets = []
+    for s in Set.objects.filter(user=user).annotate(card_count=Count('cards')).order_by('-created_at'):
+        p = set_progress.get(s.id, {})
+        s.studied_count = p.get('studied', 0)
+        s.mastery_avg = round(p.get('avg') or 0)
+        s.mastered_count = p.get('mastered', 0)
+        s.set_pct = round(s.studied_count * 100 / s.card_count) if s.card_count else 0
+        sets.append(s)
+
+    recent = list(events.select_related('card', 'set')[:8])
+    accuracy = round(period_correct * 100 / period_total) if period_total else 0
+    daily = _today_stats(user, profile)
+
+    return {
+        'profile': profile,
+        'total_cards': total_cards,
+        'studied_cards': studied,
+        'mastered_cards': mastered,
+        'new_cards': new_cards,
+        'avg_mastery': round(avg_mastery),
+        'due_count': due_count,
+        'accuracy': accuracy,
+        'period_total': period_total,
+        'period_correct': period_correct,
+        'level_counts': level_counts,
+        'level_rows': level_rows,
+        'activity_days': activity_days,
+        'sets': sets,
+        'recent_events': recent,
+        'daily': daily,
+        'has_activity': events.exists(),
+    }
+
+
+
+@login_required
+def translate_text(request):
+    """Backend ehtiyat tərcümə API endpoint-i"""
+    text = request.GET.get('q', '').strip()
+    src_lang = request.GET.get('from', 'en').strip()
+    target_lang = request.GET.get('to', 'az').strip()
+    
+    if not text:
+        return JsonResponse({'error': 'Mətn daxil edilməyib'}, status=400)
+        
+    try:
+        url = f"https://api.mymemory.translated.net/get?q={urllib.parse.quote(text)}&langpair={src_lang}|{target_lang}"
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=5) as response:
+            data = json.loads(response.read().decode('utf-8'))
+            translated_text = data.get('responseData', {}).get('translatedText', '')
+            return JsonResponse({'translated_text': translated_text})
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+@login_required
+def home(request):
+    """Ana səhifə - istifadəçinin bütün dəstləri, teq və axtarış filtri"""
+    selected_tag = request.GET.get('tag', '').strip().lower()
+    search_query = request.GET.get('q', '').strip()
+
+    user_sets = Set.objects.filter(user=request.user).annotate(card_count=Count('cards')).prefetch_related('tags')
+
+    if selected_tag:
+        user_sets = user_sets.filter(tags__name=selected_tag)
+
+    if search_query:
+        user_sets = user_sets.filter(
+            Q(title__icontains=search_query) |
+            Q(description__icontains=search_query) |
+            Q(tags__name__icontains=search_query)
+        ).distinct()
+
+    user_sets = user_sets.order_by('-created_at')
+    all_tags = Tag.objects.filter(sets__user=request.user).distinct()
+    page_obj = Paginator(user_sets, 12).get_page(request.GET.get('page'))
+
+    profile = _profile(request.user)
+    daily = _today_stats(request.user, profile)
+    progress_qs = CardProgress.objects.filter(user=request.user)
+    total_cards = Card.objects.filter(set__user=request.user).count()
+    mastery_total = progress_qs.aggregate(total=Sum('mastery'))['total'] or 0
+
+    return render(request, 'core/home.html', {
+        'sets': page_obj,
+        'page_obj': page_obj,
+        'all_tags': all_tags,
+        'selected_tag': selected_tag,
+        'search_query': search_query,
+        'daily': daily,
+        'total_cards': total_cards,
+        'avg_mastery': round(mastery_total / total_cards) if total_cards else 0,
+        'studied_cards': progress_qs.filter(attempts__gt=0).count(),
+    })
+
+@login_required
+def create_set(request):
+    """Yeni kart dəsti və kartlar yaratmaq"""
+    if request.method == 'POST':
+        form = SetForm(request.POST)
+        formset = CardFormSet(request.POST, request.FILES)
+        if form.is_valid() and formset.is_valid():
+            set_obj = form.save(commit=False)
+            set_obj.user = request.user
+            set_obj.save()
+            form.save_m2m()
+            formset.instance = set_obj
+            formset.save()
+            return redirect('study', set_id=set_obj.id)
+    else:
+        form = SetForm(initial={'language': _profile(request.user).language})
+        formset = CardFormSet()
+
+    return render(request, 'core/set_form.html', {
+        'form': form,
+        'formset': formset,
+        'title': 'Yeni dəst yarat'
+    })
+
+
+@login_required
+def edit_set(request, set_id):
+    """Mövcud kart dəstini və kartları redaktə etmək"""
+    set_obj = get_object_or_404(Set, id=set_id, user=request.user)
+
+    if request.method == 'POST':
+        form = SetForm(request.POST, instance=set_obj)
+        formset = CardFormSet(request.POST, request.FILES, instance=set_obj)
+        if form.is_valid() and formset.is_valid():
+            form.save()
+            formset.save()
+            return redirect('study', set_id=set_obj.id)
+    else:
+        form = SetForm(instance=set_obj)
+        formset = CardFormSet(instance=set_obj)
+
+    return render(request, 'core/set_form.html', {
+        'form': form,
+        'formset': formset,
+        'set': set_obj,
+        'title': f'Redaktə et: {set_obj.title}'
+    })
+
+
+@login_required
+@require_POST
+def quick_edit_card(request, set_id, card_id):
+    """Flashcard ekranından kartı səhifəni yeniləmədən redaktə etmək."""
+    card = get_object_or_404(
+        Card, id=card_id, set_id=set_id, set__user=request.user
+    )
+    form = CardForm(request.POST, request.FILES, instance=card)
+    if not form.is_valid():
+        errors = {
+            field: [item['message'] for item in items]
+            for field, items in form.errors.get_json_data().items()
+        }
+        return JsonResponse({'ok': False, 'errors': errors}, status=400)
+
+    card = form.save()
+    progress = CardProgress.objects.filter(user=request.user, card=card).first()
+    return JsonResponse({'ok': True, 'card': _card_payload(card, progress)})
+
+
+@login_required
+def delete_set(request, set_id):
+    """Kart dəstini silmək"""
+    set_obj = get_object_or_404(Set, id=set_id, user=request.user)
+    if request.method == 'POST':
+        set_obj.delete()
+        return redirect('home')
+    return render(request, 'core/set_confirm_delete.html', {'set': set_obj})
+
+@login_required
+def duplicate_set(request, set_id):
+    """Kart dəstinin tam kopyasını (dublikatını) çıxarmaq"""
+    original_set = get_object_or_404(Set, id=set_id, user=request.user)
+
+    new_set = Set.objects.create(
+        user=request.user,
+        title=f"{original_set.title} (Kopya)",
+        description=original_set.description,
+        language=original_set.language,
+    )
+    new_set.tags.set(original_set.tags.all())
+
+    for c in original_set.cards.order_by('position', 'id'):
+        Card.objects.create(
+            set=new_set,
+            term=c.term,
+            definition=c.definition,
+            accepted_answers=c.accepted_answers,
+            custom_options=list(c.custom_options or []),
+            is_starred=c.is_starred,
+            position=c.position,
+            image=c.image,
+            image_side=c.image_side,
+        )
+
+    return redirect('edit_set', set_id=new_set.id)
+
+@login_required
+def manage_set_folders(request, set_id):
+    """Dəstin hansı qovluqlarda olmasını idarə etmək"""
+    set_obj = get_object_or_404(Set, id=set_id, user=request.user)
+    user_folders = Folder.objects.filter(user=request.user)
+    
+    if request.method == 'POST':
+        selected_folder_ids = request.POST.getlist('folder_ids')
+        for folder in user_folders:
+            if str(folder.id) in selected_folder_ids:
+                folder.sets.add(set_obj)
+            else:
+                folder.sets.remove(set_obj)
+        
+        next_url = request.POST.get('next') or redirect('study', set_id=set_obj.id).url
+        return redirect(next_url)
+
+    set_folder_ids = set_obj.folders.values_list('id', flat=True)
+
+    return render(request, 'core/manage_set_folders.html', {
+        'set': set_obj,
+        'user_folders': user_folders,
+        'set_folder_ids': set_folder_ids,
+        'next_url': request.META.get('HTTP_REFERER', '')
+    })
+
+
+# --- QOVLUQ (FOLDER) VIEWS ---
+
+@login_required
+def folder_list(request):
+    """Qovluqların siyahısı və yeni qovluq yaratmaq"""
+    folders = Folder.objects.filter(user=request.user).annotate(set_count=Count('sets')).order_by('-created_at')
+    
+    if request.method == 'POST':
+        form = FolderForm(request.POST)
+        if form.is_valid():
+            folder = form.save(commit=False)
+            folder.user = request.user
+            folder.save()
+            return redirect('folder_detail', folder_id=folder.id)
+    else:
+        form = FolderForm()
+
+    return render(request, 'core/folder_list.html', {
+        'folders': folders,
+        'form': form
+    })
+
+@login_required
+def folder_detail(request, folder_id):
+    """Qovluğun daxilinə baxmaq, dəst əlavə etmək/çıxarmaq"""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    
+    if request.method == 'POST':
+        add_set_id = request.POST.get('add_set_id')
+        remove_set_id = request.POST.get('remove_set_id')
+        
+        if add_set_id:
+            set_to_add = get_object_or_404(Set, id=add_set_id, user=request.user)
+            folder.sets.add(set_to_add)
+        elif remove_set_id:
+            set_to_remove = get_object_or_404(Set, id=remove_set_id, user=request.user)
+            folder.sets.remove(set_to_remove)
+            
+        return redirect('folder_detail', folder_id=folder.id)
+
+    folder_sets = folder.sets.annotate(card_count=Count('cards')).prefetch_related('tags')
+    available_sets = Set.objects.filter(user=request.user).exclude(id__in=folder_sets.values_list('id', flat=True))
+
+    return render(request, 'core/folder_detail.html', {
+        'folder': folder,
+        'folder_sets': folder_sets,
+        'available_sets': available_sets
+    })
+
+@login_required
+def edit_folder(request, folder_id):
+    """Qovluğun adını və təsvirini redaktə etmək"""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    
+    if request.method == 'POST':
+        form = FolderForm(request.POST, instance=folder)
+        if form.is_valid():
+            form.save()
+            return redirect('folder_detail', folder_id=folder.id)
+    else:
+        form = FolderForm(instance=folder)
+
+    return render(request, 'core/edit_folder.html', {
+        'folder': folder,
+        'form': form
+    })
+
+@login_required
+def delete_folder(request, folder_id):
+    """Qovluq silmək (daxilindəki dəstlər silinmir)"""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    if request.method == 'POST':
+        folder.delete()
+        return redirect('folder_list')
+    return render(request, 'core/folder_confirm_delete.html', {'folder': folder})
+
+
+# --- STUDY MODES ---
+
+@login_required
+def study(request, set_id):
+    """Öyrənmə səhifəsi - 3D Flashcard rejimi"""
+    set_obj = get_object_or_404(Set, id=set_id)
+    cards = list(set_obj.cards.order_by('position', 'id'))
+    progress_map = {
+        p.card_id: p for p in CardProgress.objects.filter(user=request.user, card__in=cards)
+    }
+    cards_data = [
+        _card_payload(c, progress_map.get(c.id)) for c in cards
+    ]
+
+    profile = _profile(request.user)
+    daily = _today_stats(request.user, profile)
+    avg_mastery = round(sum(item['mastery'] for item in cards_data) / len(cards_data)) if cards_data else 0
+
+    return render(request, 'core/study.html', {
+        'set': set_obj,
+        'cards': cards,
+        'cards_json': _json_for_script(cards_data),
+        'starred_count': sum(1 for c in cards if c.is_starred),
+        'daily': daily,
+        'avg_mastery': avg_mastery,
+        'tts_lang': _tts_lang(set_obj, profile),
+    })
+
+
+@login_required
+def toggle_star(request):
+    """Kartın ulduz (favori) vəziyyətini dəyişir — AJAX endpoint.
+
+    Ulduz statusu verilənlər bazasında (Card.is_starred) saxlanılır, yəni
+    səhifə yenilənsə və ya tətbiq yenidən açılsa da qalır.
+    Yalnız istifadəçinin öz dəstinə aid kartlara icazə verilir.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Yalnız POST icazəlidir'}, status=405)
+
+    try:
+        card_id = int(request.POST.get('card_id', ''))
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'Yanlış kart ID-si'}, status=400)
+
+    card = Card.objects.filter(id=card_id, set__user=request.user).first()
+    if not card:
+        return JsonResponse({'error': 'Kart tapılmadı'}, status=404)
+
+    card.is_starred = not card.is_starred
+    card.save(update_fields=['is_starred'])
+
+    starred_count = Card.objects.filter(set=card.set, is_starred=True).count()
+
+    return JsonResponse({
+        'card_id': card.id,
+        'is_starred': card.is_starred,
+        'starred_count': starred_count,
+    })
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Written Mode üçün ağıllı cavab yoxlama köməkçiləri
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Tərifdəki alternativ cavabları ayıran separatorlar:
+#   "big / large", "salam; hello", "cat | pishik"
+# Qeyd: tək "/" (məs: km/h) ayrılmır, yalnız boşluqlu " / " ayrılır.
+_ANSWER_SEPARATORS = re.compile(r'\s*\|\s*|\s*;\s*|\s+/\s+')
+
+
+@login_required
+@require_POST
+def record_progress(request):
+    """Flashcard/test cavabını qeyd edir, mastery və streak-i yeniləyir."""
+    try:
+        card_id = int(request.POST.get('card_id', ''))
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'Yanlış kart ID-si'}, status=400)
+
+    card = Card.objects.filter(id=card_id, set__user=request.user).select_related('set').first()
+    if not card:
+        return JsonResponse({'error': 'Kart tapılmadı'}, status=404)
+
+    correct = str(request.POST.get('correct', '1')).lower() in ('1', 'true', 'yes', 'on')
+    mode = request.POST.get('mode', 'study')
+    if mode not in dict(StudyEvent.MODE_CHOICES):
+        mode = 'study'
+    try:
+        response_ms = int(request.POST.get('response_ms', 0) or 0)
+    except (TypeError, ValueError):
+        response_ms = 0
+
+    progress = register_study_event(
+        request.user, card, mode=mode, is_correct=correct, response_ms=response_ms
+    )
+    daily = _today_stats(request.user)
+    return JsonResponse({
+        'ok': True,
+        'card_id': card.id,
+        'mastery': progress.mastery,
+        'level': progress.level,
+        'level_label': progress.level_label,
+        'accuracy': progress.accuracy,
+        'attempts': progress.attempts,
+        'streak': daily['streak'],
+        'today_cards': daily['today_cards'],
+        'daily_goal': daily['daily_goal'],
+        'daily_pct': daily['daily_pct'],
+    })
+
+
+@login_required
+def statistics(request):
+    """İstifadəçinin öyrənmə statistikası və mastery paneli."""
+    stats = _user_stats(request.user)
+    return render(request, 'core/statistics.html', {
+        'stats': stats,
+        'daily': stats['daily'],
+    })
+
+
+@login_required
+@require_POST
+def update_theme(request):
+    """Naviqasiyadakı tema düyməsi üçün seçimi profilə də yazır."""
+    theme = request.POST.get('theme', '')
+    if theme not in dict(THEME_CHOICES):
+        return JsonResponse({'error': 'Yanlış tema'}, status=400)
+    profile = _profile(request.user)
+    profile.theme = theme
+    profile.save(update_fields=['theme', 'updated_at'])
+    return JsonResponse({'ok': True, 'theme': theme})
+
+
+@login_required
+def profile_view(request):
+    """Profil, avatar, gündəlik hədəf, tema və dil parametrləri."""
+    profile = _profile(request.user)
+    if request.method == 'POST':
+        form = UserProfileForm(request.POST, request.FILES, instance=profile)
+        if form.is_valid():
+            form.save()
+            return redirect(reverse('profile') + '?saved=1')
+    else:
+        form = UserProfileForm(instance=profile)
+
+    stats = _user_stats(request.user)
+    return render(request, 'core/profile.html', {
+        'form': form,
+        'profile': profile,
+        'stats': stats,
+        'daily': stats['daily'],
+        'saved': request.GET.get('saved') == '1',
+    })
+
+
+def _normalize_answer(text):
+    """Cavabı müqayisə üçün normallaşdırır.
+
+    - Formatlama işarələrini (**qalın**, *kursiv* və s.) silir
+    - Unicode NFKC (fərqli əlifba/simvol formalarını bərabərləşdirir)
+    - Baş/son boşluqları silir, daxili çoxlu boşluqları tək boşluğa endirir
+    - Registrdən asılı olmayan müqayisə (casefold)
+    - Azərbaycan/Türk "İ", "I", "ı" fərqini aradan qaldırır
+    """
+    if text is None:
+        return ''
+    text = strip_rich_markup(str(text))
+    text = unicodedata.normalize('NFKC', text)
+    # Qırılmaz (non-breaking) və sıfır enli boşluqları təmizlə
+    text = text.replace('\u00a0', ' ').replace('\u200b', '')
+    # Bütün boşluq ardıcıllığını tək boşluğa endir və kənarları kəs
+    text = re.sub(r'\s+', ' ', text).strip()
+    # Registrdən asılı olmayan müqayisə
+    text = text.casefold()
+    # "İ".casefold() -> "i" + U+0307 (kombinəedici nöqtə); onu sil
+    text = text.replace('\u0307', '')
+    # Dotless "ı" hərfini "i" ilə bərabər say (fərqli əlifba dəstəyi)
+    text = text.replace('ı', 'i')
+    return text
+
+
+def _split_accepted_answers(definition):
+    """Tərifdən qəbul edilən cavab variantlarını çıxarır (orijinal cavab daxil)."""
+    parts = _ANSWER_SEPARATORS.split(str(definition or ''))
+    answers = [p.strip() for p in parts if p and p.strip()]
+    if not answers:
+        answers = [str(definition or '').strip()]
+    return answers
+
+
+def _accepted_answers(card, direction='term_to_def'):
+    """Kart üçün qəbul edilən bütün cavablar (orijinal + alternativlər).
+
+    direction='def_to_term' olduqda terminin alternativləri yoxlanılır.
+    """
+    primary = card.term if direction == 'def_to_term' else card.definition
+    answers = _split_accepted_answers(strip_rich_markup(primary))
+
+    if direction != 'def_to_term' and card.accepted_answers:
+        for line in card.accepted_answers.splitlines():
+            line = strip_rich_markup(line).strip()
+            if not line:
+                continue
+            answers.extend(_split_accepted_answers(line))
+
+    seen = set()
+    unique = []
+    for answer in answers:
+        key = _normalize_answer(answer)
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(answer)
+    return unique
+
+
+def _check_answer(card, user_answer, direction='term_to_def'):
+    """İstifadəçinin cavabını kartın qəbul edilən cavabları ilə müqayisə edir."""
+    normalized = _normalize_answer(user_answer)
+    if not normalized:
+        return False
+    for accepted in _accepted_answers(card, direction):
+        if _normalize_answer(accepted) == normalized:
+            return True
+    return False
+
+
+# ----------------------------------------------------------------------------
+# Sual aralığı (Custom Question Range)
+#   "80-100"  |  "10-20, 90-100"  |  "5"  |  "1-3; 9"
+# Nömrələmə dəstin ORİJİNAL sırası ilə 1-dən başlayır.
+# ----------------------------------------------------------------------------
+
+RANGE_MAX_SEGMENTS = 50          # bir dəfəyə daxil edilə bilən maksimum aralıq sayı
+_RANGE_SPLIT_RE = re.compile(r'[,;\n]+')
+_RANGE_SINGLE_RE = re.compile(r'^(\d+)$')
+_RANGE_SPAN_RE = re.compile(r'^(\d+)\s*[-\u2013\u2014]\s*(\d+)$')
+
+RANGE_ERROR_MESSAGES = {
+    'format': 'Format yanlışdır. Nümunə: 10-20, 90-100',
+    'bounds': 'Aralıq 1-{total} diapazonundan kənara çıxır.',
+    'reversed': 'Başlanğıc rəqəm sondan böyük ola bilməz (məs: 20-10).',
+    'empty': 'Heç bir sual seçilmədi. Aralığı yoxlayın.',
+    'too_many': 'Çox sayda aralıq daxil edildi (maksimum {limit}).',
+    'no_starred': 'Bu dəstdə ulduzlu söz yoxdur. Əvvəlcə Flashcard bölməsində '
+                  'ən azı bir sözü ulduzlayın.',
+}
+
+
+def _parse_question_ranges(raw, total):
+    """İstifadəçinin yazdığı aralıqları 1-əsaslı sual nömrələrinə çevirir.
+
+    Qaytarır: (indices, error_code)
+      indices    - artan sırada, təkrarsız 1-əsaslı nömrələr
+      error_code - RANGE_ERROR_MESSAGES açarı və ya None
+
+    Boş giriş → bütün suallar (1..total).
+    Dəstəklənir: "80-100", "10-20, 90-100", "5", "1-3; 9", "1 - 3".
+    Hər aralığın həm başlanğıcı, həm də sonu daxildir.
+    """
+    raw = (raw or '').strip()
+    if total <= 0:
+        return [], ('bounds' if raw else None)
+    if not raw:
+        return list(range(1, total + 1)), None
+
+    tokens = [t.strip() for t in _RANGE_SPLIT_RE.split(raw) if t.strip()]
+    if not tokens:
+        return list(range(1, total + 1)), None
+    if len(tokens) > RANGE_MAX_SEGMENTS:
+        return [], 'too_many'
+
+    selected = set()
+    for token in tokens:
+        single = _RANGE_SINGLE_RE.match(token)
+        span = _RANGE_SPAN_RE.match(token)
+        if single:
+            start = end = int(single.group(1))
+        elif span:
+            start, end = int(span.group(1)), int(span.group(2))
+            if start > end:
+                return [], 'reversed'
+        else:
+            return [], 'format'
+        if start < 1 or end > total:
+            return [], 'bounds'
+        selected.update(range(start, end + 1))
+
+    if not selected:
+        return [], 'empty'
+    return sorted(selected), None
+
+
+def _range_error_message(code, total):
+    """Xəta kodunu istifadəçiyə göstəriləcək mətnə çevirir."""
+    template = RANGE_ERROR_MESSAGES.get(code)
+    if not template:
+        return ''
+    return template.format(total=total, limit=RANGE_MAX_SEGMENTS)
+
+
+def _is_starred_only(request):
+    """Sorğudan "yalnız ulduzlu sözlər" filtrimin aktiv olub-olmadığını oxuyur."""
+    return str(request.GET.get('starred', '')).lower() in ('1', 'true', 'on', 'yes')
+
+
+def _scope_cards(set_obj, starred_only=False):
+    """Filtr tətbiq olunacaq kart bazasını orijinal dəst sırası ilə qaytarır.
+
+    - starred_only=False → bütün kartlar
+    - starred_only=True  → yalnız ulduzlanmış kartlar
+    Orijinal dəst sırası (id) heç vaxt dəyişdirilmir — yalnız surət süzülür.
+    """
+    cards = set_obj.cards.order_by('position', 'id')
+    if starred_only:
+        cards = cards.filter(is_starred=True)
+    return list(cards)
+
+
+def _select_cards(set_obj, order, ranges_raw=None, starred_only=False):
+    """Əvvəl ulduz filtrini, SONRA sual aralığını, ən sonda sıranı tətbiq edir.
+
+    - Nömrələmə filtr tətbiq olunmuş kart bazasının orijinal sırası ilə 1-dən başlayır.
+    - Orijinal dəst sırası və kartlar dəyişdirilmir - yalnız surət süzülür.
+    Qaytarır: (cards, error_code)
+    """
+    all_cards = _scope_cards(set_obj, starred_only)
+    if starred_only and not all_cards:
+        return [], 'no_starred'
+
+    indices, error = _parse_question_ranges(ranges_raw, len(all_cards))
+    if error:
+        return [], error
+
+    cards = [all_cards[i - 1] for i in indices]
+    if order == 'random':
+        random.shuffle(cards)
+    return cards, None
+
+
+def _get_ordered_cards(set_obj, order):
+    """Dəstin kartlarını seçilmiş sıra ilə qaytarır.
+
+    - sequential: orijinal dəst sırası (kartların əlavə olunma ardıcıllığı = id)
+    - random: hər kart bir dəfə olmaqla qarışdırılır
+    Orijinal dəst sırası heç vaxt dəyişdirilmir (yalnız surət qarışdırılır).
+    """
+    cards = list(set_obj.cards.order_by('position', 'id'))
+    if order == 'random':
+        random.shuffle(cards)
+    return cards
+
+
+def _question_side(card, direction):
+    """Sual və cavab tərəflərini istiqamətə görə qaytarır."""
+    if direction == 'def_to_term':
+        return card.definition, card.term
+    return card.term, card.definition
+
+
+def _distractor_pool(card, cards, direction, user):
+    """Yanlış variantlar: əvvəl istifadəçinin öz variantları, sonra real kartlar."""
+    field = 'definition' if direction == 'term_to_def' else 'term'
+    _, correct = _question_side(card, direction)
+    used = {_normalize_answer(correct)}
+    custom = []
+    auto = []
+
+    def add(value, bucket):
+        value = str(value or '').strip()
+        key = _normalize_answer(value)
+        if not value or key in used:
+            return
+        used.add(key)
+        bucket.append(value)
+
+    if direction == 'term_to_def':
+        for opt in (card.custom_options or []):
+            add(opt, custom)
+
+    for other in cards:
+        if other.id == card.id:
+            continue
+        add(getattr(other, field), auto)
+
+    if len(custom) + len(auto) < 3:
+        # Dəstdə kifayət qədər kart yoxdursa, istifadəçinin digər dəstlərindən
+        # real variantlar götürülür. Süni "Səhv Cavab A" yaradılmır.
+        extras = (Card.objects.filter(set__user=user)
+                  .exclude(id=card.id).order_by('?')[:40])
+        for other in extras:
+            add(getattr(other, field), auto)
+            if len(custom) + len(auto) >= 3:
+                break
+
+    return custom, auto
+
+
+def _build_mc_question(card, cards, direction, user):
+    prompt, answer = _question_side(card, direction)
+    custom, auto = _distractor_pool(card, cards, direction, user)
+    random.shuffle(custom)
+    random.shuffle(auto)
+    distractors = custom[:3]
+    if len(distractors) < 3:
+        distractors += auto[:3 - len(distractors)]
+    options = distractors + [answer]
+
+    seen = set()
+    final = []
+    for option in options:
+        key = _normalize_answer(option)
+        if key and key not in seen:
+            seen.add(key)
+            final.append(option)
+    random.shuffle(final)
+
+    return {
+        'card_id': card.id,
+        'type': 'mc',
+        'direction': direction,
+        'prompt_label': 'Termin' if direction == 'term_to_def' else 'Tərif',
+        'prompt': prompt,
+        'prompt_html': _plain_html(prompt),
+        'image_url': card.image.url if card.image else '',
+        'correct': answer,
+        'correct_html': _plain_html(answer),
+        'options': final,
+        'option_html': [_plain_html(o) for o in final],
+        'term': card.term,
+        'has_custom': bool(card.custom_options),
+    }
+
+
+def _build_tf_question(card, cards, direction, user):
+    prompt, answer = _question_side(card, direction)
+    candidates = []
+    used = {_normalize_answer(answer)}
+    for other in cards:
+        if other.id == card.id:
+            continue
+        candidate = other.definition if direction == 'term_to_def' else other.term
+        key = _normalize_answer(candidate)
+        if key and key not in used:
+            used.add(key)
+            candidates.append(candidate)
+
+    if not candidates:
+        extras = (Card.objects.filter(set__user=user)
+                  .exclude(id=card.id).order_by('?')[:20])
+        for other in extras:
+            candidate = other.definition if direction == 'term_to_def' else other.term
+            key = _normalize_answer(candidate)
+            if key and key not in used:
+                used.add(key)
+                candidates.append(candidate)
+
+    candidate = random.choice(candidates) if candidates and random.random() < 0.5 else answer
+    is_true = _normalize_answer(candidate) == _normalize_answer(answer)
+
+    left_html = _plain_html(prompt)
+    right_html = _plain_html(candidate)
+    statement_html = (
+        f'<span class="tf-pair">{left_html}</span>'
+        f'<span class="tf-divider"><i class="fa-solid fa-equals"></i></span>'
+        f'<span class="tf-pair">{right_html}</span>'
+    )
+
+    return {
+        'card_id': card.id,
+        'type': 'tf',
+        'direction': direction,
+        'prompt_label': 'Bu uyğunluq düzgündür?',
+        'prompt': f'{prompt} = {candidate}',
+        'prompt_html': statement_html,
+        'image_url': card.image.url if card.image else '',
+        'correct': 'Düzgün' if is_true else 'Səhv',
+        'correct_html': _plain_html(answer),
+        'correct_answer': answer,
+        'options': ['Düzgün', 'Səhv'],
+        'option_html': ['Düzgün', 'Səhv'],
+        'term': card.term,
+    }
+
+
+def _build_written_question(card, cards, direction, user):
+    prompt, _answer = _question_side(card, direction)
+    return {
+        'card_id': card.id,
+        'type': 'written',
+        'direction': direction,
+        'prompt_label': 'Termin' if direction == 'term_to_def' else 'Tərif',
+        'prompt': prompt,
+        'prompt_html': _plain_html(prompt),
+        'image_url': card.image.url if card.image else '',
+        'options': [],
+        'option_html': [],
+        'term': card.term if direction == 'term_to_def' else '',
+    }
+
+
+def _build_questions(cards, mode, direction, user):
+    if mode == 'mc':
+        return [_build_mc_question(c, cards, direction, user) for c in cards]
+    if mode == 'tf':
+        return [_build_tf_question(c, cards, direction, user) for c in cards]
+    if mode == 'written':
+        return [_build_written_question(c, cards, direction, user) for c in cards]
+
+    # mixed: hər üç tip növbəli şəkildə qarışdırılır
+    types = ['mc', 'written', 'tf']
+    while len(types) < len(cards):
+        types.extend(['mc', 'written', 'tf'])
+    types = types[:len(cards)]
+    random.shuffle(types)
+
+    builders = {
+        'mc': _build_mc_question,
+        'tf': _build_tf_question,
+        'written': _build_written_question,
+    }
+    return [builders[t](card, cards, direction, user) for card, t in zip(cards, types)]
+
+
+@login_required
+def test_setup(request, set_id):
+    """Test başlamazdan əvvəl rejim, istiqamət və sual sırası seçim ekranı."""
+    set_obj = get_object_or_404(Set, id=set_id)
+    card_count = set_obj.cards.count()
+    starred_count = set_obj.cards.filter(is_starred=True).count()
+
+    order = request.GET.get('order', 'random')
+    if order not in ('sequential', 'random'):
+        order = 'random'
+
+    mode = request.GET.get('mode', 'mc')
+    if mode not in ('mc', 'written', 'tf', 'mixed'):
+        mode = 'mc'
+
+    direction = request.GET.get('direction', 'term_to_def')
+    if direction not in ('term_to_def', 'def_to_term'):
+        direction = 'term_to_def'
+
+    starred_only = _is_starred_only(request)
+    scope_count = starred_count if starred_only else card_count
+
+    ranges_raw = (request.GET.get('ranges') or '').strip()
+    if starred_only and scope_count == 0:
+        selected_indices, range_error = [], 'no_starred'
+    else:
+        selected_indices, range_error = _parse_question_ranges(ranges_raw, scope_count)
+
+    if range_error:
+        range_message = _range_error_message(range_error, scope_count)
+        selected_count = 0
+    else:
+        range_message = _range_error_message(request.GET.get('error', ''), scope_count) if request.GET.get('error') else ''
+        selected_count = len(selected_indices)
+
+    progress_qs = CardProgress.objects.filter(user=request.user, card__set=set_obj)
+    return render(request, 'core/test_setup.html', {
+        'set': set_obj,
+        'card_count': card_count,
+        'starred_count': starred_count,
+        'scope_count': scope_count,
+        'starred_only': starred_only,
+        'order': order,
+        'mode': mode,
+        'direction': direction,
+        'ranges': ranges_raw,
+        'selected_count': selected_count,
+        'range_error': range_message,
+        'avg_mastery': round(progress_qs.aggregate(avg=Avg('mastery'))['avg'] or 0),
+    })
+
+
+@login_required
+def written_mode(request, set_id):
+    """Yazılı Test Rejimi — cavabı istifadəçi özü yazır."""
+    set_obj = get_object_or_404(Set, id=set_id)
+
+    order = request.GET.get('order', 'random')
+    if order not in ('sequential', 'random'):
+        order = 'random'
+
+    direction = request.GET.get('direction', 'term_to_def')
+    if direction not in ('term_to_def', 'def_to_term'):
+        direction = 'term_to_def'
+
+    starred_only = _is_starred_only(request)
+    ranges_raw = (request.GET.get('ranges') or '').strip()
+    cards, range_error = _select_cards(set_obj, order, ranges_raw, starred_only)
+    if range_error:
+        params = {'ranges': ranges_raw, 'order': order, 'mode': 'written',
+                  'direction': direction, 'error': range_error}
+        if starred_only:
+            params['starred'] = '1'
+        return redirect('{}?{}'.format(reverse('test_setup', args=[set_obj.id]),
+                                       urlencode(params)))
+
+    questions = []
+    for c in cards:
+        prompt, _answer = _question_side(c, direction)
+        questions.append({
+            'card_id': c.id,
+            'term': c.term if direction == 'term_to_def' else '',
+            'prompt': prompt,
+            'prompt_html': _plain_html(prompt),
+            'image_url': c.image.url if c.image else '',
+            'direction': direction,
+            'prompt_label': 'Termin' if direction == 'term_to_def' else 'Tərif',
+        })
+
+    return render(request, 'core/written.html', {
+        'set': set_obj,
+        'questions_json': _json_for_script(questions),
+        'total_questions': len(questions),
+        'order': order,
+        'direction': direction,
+        'ranges': ranges_raw,
+        'starred_only': starred_only,
+        'selected_count': len(cards),
+        'setup_query': urlencode({k: v for k, v in (
+            ('order', order), ('ranges', ranges_raw), ('mode', 'written'),
+            ('direction', direction), ('starred', '1' if starred_only else ''),
+        ) if v}),
+    })
+
+
+@login_required
+@require_POST
+def check_answer(request):
+    """Yazılı cavabı serverdə yoxlayır və nəticəni qeyd edir."""
+    card_id = request.POST.get('card_id')
+    user_answer = request.POST.get('answer', '')
+    direction = request.POST.get('direction', 'term_to_def')
+    if direction not in ('term_to_def', 'def_to_term'):
+        direction = 'term_to_def'
+    mode = request.POST.get('mode', 'written')
+    if mode not in dict(StudyEvent.MODE_CHOICES):
+        mode = 'written'
+
+    card = Card.objects.filter(id=card_id, set__user=request.user).select_related('set').first()
+    if not card:
+        return JsonResponse({'error': 'Kart tapılmadı'}, status=404)
+
+    correct = _check_answer(card, user_answer, direction)
+    accepted = _accepted_answers(card, direction)
+    correct_answer = card.term if direction == 'def_to_term' else card.definition
+
+    progress = None
+    if str(request.POST.get('record', '1')).lower() not in ('0', 'false', 'no'):
+        progress = register_study_event(request.user, card, mode=mode, is_correct=correct)
+    daily = _today_stats(request.user)
+
+    return JsonResponse({
+        'correct': correct,
+        'correct_answer': correct_answer,
+        'correct_answer_html': _plain_html(correct_answer),
+        'accepted_answers': accepted,
+        'submitted': user_answer.strip(),
+        'direction': direction,
+        'mastery': progress.mastery if progress else None,
+        'level': progress.level if progress else None,
+        'level_label': progress.level_label if progress else None,
+        'streak': daily['streak'],
+        'today_cards': daily['today_cards'],
+        'daily_goal': daily['daily_goal'],
+        'daily_pct': daily['daily_pct'],
+    })
+
+
+@login_required
+def quiz_mode(request, set_id):
+    """Test / İmtahan Rejimi — çoxseçimli, true/false və qarışıq."""
+    set_obj = get_object_or_404(Set, id=set_id)
+
+    order = request.GET.get('order', 'random')
+    if order not in ('sequential', 'random'):
+        order = 'random'
+
+    mode = request.GET.get('mode', 'mc')
+    if mode not in ('mc', 'tf', 'mixed', 'written'):
+        mode = 'mc'
+    if mode == 'written':
+        return redirect('{}?{}'.format(
+            reverse('written_mode', args=[set_obj.id]),
+            urlencode({k: v for k, v in (
+                ('order', order), ('ranges', (request.GET.get('ranges') or '').strip()),
+                ('direction', request.GET.get('direction', 'term_to_def')),
+                ('starred', '1' if _is_starred_only(request) else ''),
+            ) if v})
+        ))
+
+    direction = request.GET.get('direction', 'term_to_def')
+    if direction not in ('term_to_def', 'def_to_term'):
+        direction = 'term_to_def'
+
+    starred_only = _is_starred_only(request)
+    ranges_raw = (request.GET.get('ranges') or '').strip()
+    cards, range_error = _select_cards(set_obj, order, ranges_raw, starred_only)
+    if range_error:
+        params = {'ranges': ranges_raw, 'order': order, 'mode': mode,
+                  'direction': direction, 'error': range_error}
+        if starred_only:
+            params['starred'] = '1'
+        return redirect('{}?{}'.format(reverse('test_setup', args=[set_obj.id]),
+                                       urlencode(params)))
+
+    questions = _build_questions(cards, mode, direction, request.user)
+
+    return render(request, 'core/quiz.html', {
+        'set': set_obj,
+        'questions_json': _json_for_script(questions),
+        'total_questions': len(questions),
+        'order': order,
+        'mode': mode,
+        'direction': direction,
+        'ranges': ranges_raw,
+        'starred_only': starred_only,
+        'selected_count': len(cards),
+        'setup_query': urlencode({k: v for k, v in (
+            ('order', order), ('ranges', ranges_raw), ('mode', mode),
+            ('direction', direction), ('starred', '1' if starred_only else ''),
+        ) if v}),
+    })
+
+
+@login_required
+def match_mode(request, set_id):
+    """Söz-Tərif Uyğunlaşdırma Oyunu (Match Game)"""
+    set_obj = get_object_or_404(Set, id=set_id)
+    cards = list(set_obj.cards.all())
+    
+    selected_cards = random.sample(cards, min(len(cards), 6))
+    
+    tiles = []
+    for c in selected_cards:
+        tiles.append({'id': f"term_{c.id}", 'match_id': c.id, 'text': strip_rich_markup(c.term), 'type': 'term'})
+        tiles.append({'id': f"def_{c.id}", 'match_id': c.id, 'text': strip_rich_markup(c.definition), 'type': 'definition'})
+        
+    random.shuffle(tiles)
+    
+    return render(request, 'core/match.html', {
+        'set': set_obj,
+        'tiles_json': _json_for_script(tiles),
+        'pair_count': len(selected_cards)
+    })
+
+def register(request):
+    if request.method == 'POST':
+        form = RegisterForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect('home')
+    else:
+        form = RegisterForm()
+    return render(request, 'core/register.html', {'form': form})
+
+def login_view(request):
+    if request.method == 'POST':
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            username = form.cleaned_data.get('username')
+            password = form.cleaned_data.get('password')
+            user = authenticate(username=username, password=password)
+            if user is not None:
+                login(request, user)
+                return redirect('home')
+    else:
+        form = AuthenticationForm()
+    return render(request, 'core/login.html', {'form': form})
+
+def logout_view(request):
+    logout(request)
+    return redirect('login')

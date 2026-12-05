@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}Qovluğu Sil · LI{% endblock %}
+
+{% block content %}
+<div class="container my-5" style="max-width: 500px;">
+    <div class="glass-card p-5 text-center">
+        <div class="mb-4">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-20 p-4">
+                <i class="fa-solid fa-triangle-exclamation text-danger fs-1"></i>
+            </div>
+        </div>
+
+        <h3 class="fw-bold mb-2">Qovluğu silməyə əminsiniz?</h3>
+        <p class="text-muted mb-4">
+            "<strong class="text-white">{{ folder.title }}</strong>" qovluğu silinəcək. (Qovluğun daxilindəki kart dəstləri silinməyəcək).
+        </p>
+
+        <form method="post" class="d-flex gap-3 justify-content-center">
+            {% csrf_token %}
+            <a href="{% url 'folder_list' %}" class="btn btn-outline-glass px-4">Ləğv et</a>
+            <button type="submit" class="btn btn-danger px-4 fw-bold">
+                <i class="fa-solid fa-trash me-2"></i> Bəli, Sil
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

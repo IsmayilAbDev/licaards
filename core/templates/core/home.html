@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+
+{% block title %}Dəstlərim · LI{% endblock %}
+
+{% block content %}
+<div class="container my-3">
+    <!-- Hero / Brand header -->
+    <section class="hero">
+        <div class="hero-main">
+            <h1>Mənim kart dəstlərim</h1>
+            <p>Dəstlərini idarə et, kartlarla məşq et və nəticələrini izlə.</p>
+            <div class="hero-actions">
+                <a href="{% url 'create_set' %}" class="btn btn-gradient-success px-4 py-2">
+                    <i class="fa-solid fa-plus"></i> Yeni dəst
+                </a>
+                <a href="{% url 'folder_list' %}" class="btn btn-outline-glass px-3 py-2">
+                    <i class="fa-solid fa-folder-closed text-warning"></i> Qovluqlar
+                </a>
+                <a href="{% url 'statistics' %}" class="btn btn-outline-glass px-3 py-2">
+                    <i class="fa-solid fa-chart-line text-info"></i> Statistika
+                </a>
+            </div>
+        </div>
+        <div class="hero-meta" aria-label="Öyrənmə statistikası">
+            <div class="hero-stat">
+                <b>{{ daily.streak }}</b>
+                <span>Ardıcıl günlər</span>
+            </div>
+            <div class="hero-stat">
+                <b>{{ daily.today_cards }}<small class="fs-6 text-muted"> / {{ daily.daily_goal }}</small></b>
+                <span>Bugünkü hədəf</span>
+            </div>
+            <div class="hero-stat">
+                <b>{{ avg_mastery }}%</b>
+                <span>Orta mənimsəmə</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Search & Filter Bar -->
+    <div class="glass-card p-3 mb-4 search-band">
+        <form method="get" action="{% url 'home' %}" class="row g-2 align-items-center">
+            <div class="col-12 col-md">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-0 text-muted ps-3">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </span>
+                    <input type="text" name="q" value="{{ search_query }}" class="form-control border-0 ps-0" placeholder="Dəst adı, təsvir və ya teq axtar..." aria-label="Dəst axtar">
+                    {% if selected_tag %}
+                        <input type="hidden" name="tag" value="{{ selected_tag }}">
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-gradient-primary py-2 px-4">Axtar</button>
+            </div>
+            {% if search_query or selected_tag %}
+                <div class="col-auto">
+                    <a href="{% url 'home' %}" class="btn btn-outline-glass py-2 px-3 text-muted" title="Sıfırla" aria-label="Filtrləri sıfırla">
+                        <i class="fa-solid fa-xmark"></i>
+                    </a>
+                </div>
+            {% endif %}
+        </form>
+
+        <!-- Tag Chips -->
+        {% if all_tags %}
+            <div class="d-flex flex-wrap align-items-center gap-2 tag-row">
+                <span class="text-muted small fw-semibold me-1"><i class="fa-solid fa-tags text-indigo"></i> Teqlər:</span>
+                <a href="{% url 'home' %}{% if search_query %}?q={{ search_query }}{% endif %}"
+                   class="badge text-decoration-none {% if not selected_tag %}bg-primary text-white{% else %}bg-dark text-muted border border-secondary{% endif %} px-3 py-2 rounded-pill">
+                    Bütün teqlər
+                </a>
+                {% for tag in all_tags %}
+                    <a href="{% url 'home' %}?tag={{ tag.name }}{% if search_query %}&q={{ search_query }}{% endif %}"
+                       class="badge text-decoration-none {% if selected_tag == tag.name %}bg-indigo-600 text-white border border-indigo{% else %}bg-dark text-light border border-secondary border-opacity-50{% endif %} px-3 py-2 rounded-pill">
+                        #{{ tag.name }}
+                    </a>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Sets Grid -->
+    {% if sets %}
+        <div class="row g-4">
+            {% for set in sets %}
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="glass-card set-card h-100 d-flex flex-column p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="badge badge-mode">
+                                <i class="fa-solid fa-layer-group me-1"></i> {{ set.card_count }} kart
+                            </span>
+
+                            <div class="d-flex align-items-center gap-2">
+                                <a href="{% url 'edit_set' set.id %}" class="btn btn-sm btn-link text-warning p-0 text-decoration-none" title="Dəsti redaktə et">
+                                    <i class="fa-solid fa-pen-to-square fs-6"></i>
+                                </a>
+                                <a href="{% url 'delete_set' set.id %}" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" title="Dəsti sil">
+                                    <i class="fa-solid fa-trash fs-6"></i>
+                                </a>
+                                <div class="dropdown ms-1">
+                                    <button class="btn btn-link text-muted p-0" type="button" data-bs-toggle="dropdown" aria-label="Digər əməliyyatlar">
+                                        <i class="fa-solid fa-ellipsis-vertical fs-5"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end border-secondary shadow">
+                                        <li>
+                                            <a class="dropdown-item" href="{% url 'manage_set_folders' set.id %}">
+                                                <i class="fa-solid fa-folder-plus me-2 text-info"></i> Qovluğa əlavə et
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item" href="{% url 'duplicate_set' set.id %}">
+                                                <i class="fa-solid fa-copy me-2 text-primary"></i> Dəsti kopyala
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h3 class="h4 fw-bold text-white mb-2">{{ set.title }}</h3>
+
+                        <!-- Description -->
+                        <p class="text-muted flex-grow-1 mb-3">
+                            {% if set.description %}
+                                {{ set.description|truncatewords:15 }}
+                            {% else %}
+                                <span class="fst-italic opacity-50">Təsvir əlavə edilməyib.</span>
+                            {% endif %}
+                        </p>
+
+                        <!-- Tags List -->
+                        {% if set.tags.all %}
+                            <div class="d-flex flex-wrap gap-1 mb-3">
+                                {% for tag in set.tags.all %}
+                                    <a href="{% url 'home' %}?tag={{ tag.name }}" class="badge bg-secondary bg-opacity-20 text-indigo border border-indigo border-opacity-30 text-decoration-none rounded-pill">
+                                        #{{ tag.name }}
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                        <!-- Study Action Buttons -->
+                        <div class="d-flex flex-column gap-2 mt-auto">
+                            <a href="{% url 'study' set.id %}" class="btn btn-gradient-primary w-100 d-flex align-items-center justify-content-center gap-2">
+                                <i class="fa-solid fa-clone"></i> Flashcard
+                            </a>
+                            <div class="d-flex gap-2">
+                                <a href="{% url 'test_setup' set.id %}" class="btn btn-outline-glass flex-fill d-flex align-items-center justify-content-center gap-2 btn-sm py-2">
+                                    <i class="fa-solid fa-square-check text-info"></i> Test
+                                </a>
+                                <a href="{% url 'match_mode' set.id %}" class="btn btn-outline-glass flex-fill d-flex align-items-center justify-content-center gap-2 btn-sm py-2">
+                                    <i class="fa-solid fa-puzzle-piece text-warning"></i> Uyğunlaşdır
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <nav class="d-flex justify-content-center align-items-center gap-2 mt-4" aria-label="Səhifələmə">
+                {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag|urlencode }}{% endif %}" class="btn btn-outline-glass btn-sm" aria-label="Əvvəlki səhifə">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </a>
+                {% endif %}
+                <span class="badge badge-mode">Səhifə {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag|urlencode }}{% endif %}" class="btn btn-outline-glass btn-sm" aria-label="Növbəti səhifə">
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                {% endif %}
+            </nav>
+        {% endif %}
+    {% else %}
+        <!-- Empty State -->
+        <div class="glass-card text-center p-5 my-4">
+            <div class="mb-4">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-indigo-500 bg-opacity-10 p-4" style="width: 90px; height: 90px;">
+                    <i class="fa-solid fa-folder-open text-indigo fs-1"></i>
+                </div>
+            </div>
+            <h3 class="fw-bold mb-2">
+                {% if search_query or selected_tag %}
+                    Axtarışa və ya teqə uyğun dəst tapılmadı
+                {% else %}
+                    Hələ heç bir kart dəstiniz yoxdur
+                {% endif %}
+            </h3>
+            <p class="text-muted mx-auto mb-4" style="max-width: 480px;">
+                {% if search_query or selected_tag %}
+                    Axtarış filtrlərini təmizləyərək bütün dəstlərinizə baxın.
+                {% else %}
+                    Öyrənmək istədiyiniz yeni sözləri və ya məlumatları toplamaq üçün ilk kart dəstinizi yaradın!
+                {% endif %}
+            </p>
+            {% if search_query or selected_tag %}
+                <a href="{% url 'home' %}" class="btn btn-outline-glass px-4 py-2">Filtrləri Sıfırla</a>
+            {% else %}
+                <a href="{% url 'create_set' %}" class="btn btn-gradient-success px-4 py-2">
+                    <i class="fa-solid fa-plus me-2"></i> İlk dəstini yarat
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

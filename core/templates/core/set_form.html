@@ -1,0 +1,620 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} · LI{% endblock %}
+
+{% block content %}
+<div class="container my-3" style="max-width: 950px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <a href="{% url 'home' %}" class="btn btn-outline-glass btn-sm mb-2">
+                <i class="fa-solid fa-arrow-left me-1"></i> Geri
+            </a>
+            <h1 class="fw-bold mb-0 text-white">{{ title }}</h1>
+        </div>
+    </div>
+
+    <form method="post" id="set-form" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <!-- Set Header Card -->
+        <div class="glass-card p-4 mb-4">
+            <h4 class="fw-bold text-white mb-3"><i class="fa-solid fa-heading text-indigo me-2" style="color: #818cf8;"></i> Dəst Məlumatları</h4>
+            <div class="mb-3">
+                <label for="{{ form.title.id_for_label }}" class="form-label">Dəstin adı *</label>
+                {{ form.title }}
+                {% if form.title.errors %}
+                    <div class="text-danger small mt-1">{{ form.title.errors.0 }}</div>
+                {% endif %}
+            </div>
+            <div class="mb-3">
+                <label for="{{ form.description.id_for_label }}" class="form-label">Təsvir</label>
+                {{ form.description }}
+                {% if form.description.errors %}
+                    <div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>
+                {% endif %}
+            </div>
+            <div class="mb-2">
+                <label for="{{ form.tags_input.id_for_label }}" class="form-label">
+                    <i class="fa-solid fa-tags text-indigo me-1"></i> Teqlər (Vergüllə ayırın)
+                </label>
+                {{ form.tags_input }}
+                <div class="form-text text-muted small">Nümunə: ingilis, a1, vocab, imtahan</div>
+                {% if form.tags_input.errors %}
+                    <div class="text-danger small mt-1">{{ form.tags_input.errors.0 }}</div>
+                {% endif %}
+            </div>
+            <div class="mt-3">
+                <label for="{{ form.language.id_for_label }}" class="form-label">
+                    <i class="fa-solid fa-globe text-info me-1"></i> Dəstin dili
+                </label>
+                {{ form.language }}
+                {% if form.language.errors %}
+                    <div class="text-danger small mt-1">{{ form.language.errors.0 }}</div>
+                {% endif %}
+                <div class="form-text text-muted small">Tələffüz (TTS) və tərcümə üçün istifadə olunur.</div>
+            </div>
+        </div>
+
+        <!-- Auto-Translate Tool Bar -->
+        <div class="glass-card p-3 mb-4">
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-md-6 d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-language fs-4 text-info"></i>
+                    <span class="fw-bold text-white me-2">Avtomatik tərcümə:</span>
+                    <select id="src-lang" class="form-select form-select-sm border-secondary" style="max-width: 140px;">
+                        <option value="en" selected>İngilis (EN)</option>
+                        <option value="az">Azərbaycan (AZ)</option>
+                        <option value="ru">Rus (RU)</option>
+                        <option value="tr">Türk (TR)</option>
+                        <option value="de">Alman (DE)</option>
+                    </select>
+                    <i class="fa-solid fa-arrow-right text-muted"></i>
+                    <select id="target-lang" class="form-select form-select-sm border-secondary" style="max-width: 140px;">
+                        <option value="az" selected>Azərbaycan (AZ)</option>
+                        <option value="en">İngilis (EN)</option>
+                        <option value="ru">Rus (RU)</option>
+                        <option value="tr">Türk (TR)</option>
+                        <option value="de">Alman (DE)</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-6 text-md-end">
+                    <button type="button" id="translate-all-btn" class="btn btn-outline-glass btn-sm py-2 px-3 text-info border-info border-opacity-30">
+                        <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Bütün kartları tərcümə et
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cards Formset -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold text-white mb-0"><i class="fa-solid fa-cards text-indigo me-2" style="color: #a855f7;"></i> Kartlar</h4>
+            <span class="badge badge-mode" id="card-counter">Kart sayı: {{ formset.initial_forms|length }}</span>
+        </div>
+
+        {{ formset.management_form }}
+
+        <div id="cards-container" class="d-flex flex-column gap-3 mb-4">
+            {% for card_form in formset %}
+                <div class="glass-card p-4 card-row position-relative" draggable="true" data-card-row>
+                    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                        <span class="d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-grip-vertical drag-handle" title="Sürüşdürüb sırala"></i>
+                            <span class="fw-bold text-muted card-number">Kart #{{ forloop.counter }}</span>
+                            <span class="card-move-group">
+                                <button type="button" class="move-up-btn" title="Yuxarı" aria-label="Kartı yuxarı apar"><i class="fa-solid fa-arrow-up"></i></button>
+                                <button type="button" class="move-down-btn" title="Aşağı" aria-label="Kartı aşağı apar"><i class="fa-solid fa-arrow-down"></i></button>
+                            </span>
+                        </span>
+                        <div class="d-flex align-items-center gap-3">
+                            <button type="button" class="btn btn-sm btn-link text-info translate-row-btn p-0 text-decoration-none" title="Bu sözü tərcümə et">
+                                <i class="fa-solid fa-language me-1"></i> Tərcümə et
+                            </button>
+                            {% if formset.can_delete %}
+                                <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
+                                    {{ card_form.DELETE }}
+                                    <label class="form-check-label text-danger small fw-semibold" for="{{ card_form.DELETE.id_for_label }}">
+                                        <i class="fa-solid fa-trash"></i> Sil
+                                    </label>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {{ card_form.id }}
+                    {{ card_form.position }}
+                    
+                    <div class="row g-3">
+                        <div class="col-12 col-md-5">
+                            <label class="form-label">Termin / Söz *</label>
+                            {{ card_form.term }}
+                            {% if card_form.term.errors %}
+                                <div class="text-danger small mt-1">{{ card_form.term.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-12 col-md-7">
+                            <label class="form-label">Məna / Tərif *</label>
+                            {{ card_form.definition }}
+                            {% if card_form.definition.errors %}
+                                <div class="text-danger small mt-1">{{ card_form.definition.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Əlavə qəbul edilən cavablar</label>
+                            {{ card_form.accepted_answers }}
+                            <div class="form-text">Hər sətirdə bir alternativ. Yazılı rejimdə qəbul olunur.</div>
+                            {% if card_form.accepted_answers.errors %}
+                                <div class="text-danger small mt-1">{{ card_form.accepted_answers.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Kart şəkli</label>
+                            {{ card_form.image }}
+                            <div class="form-text">5 MB-a qədər. İstəyə bağlı.</div>
+                            {% if card_form.image.errors %}
+                                <div class="text-danger small mt-1">{{ card_form.image.errors.0 }}</div>
+                            {% endif %}
+                            {% if card_form.instance.image %}
+                                <div class="card-image-preview">
+                                    <img src="{{ card_form.instance.image.url }}" alt="Kart şəkli">
+                                    <span>Mövcud şəkil</span>
+                                </div>
+                            {% endif %}
+                            <label class="form-label mt-2">Şəklin göstəriləcəyi tərəf</label>
+                            {{ card_form.image_side }}
+                        </div>
+                    </div>
+
+                    <!-- Custom Distractor Options -->
+                    <div class="custom-options-section mt-3 pt-3 border-top border-secondary border-opacity-25">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label class="form-label mb-0 d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-list-check text-warning fs-6"></i>
+                                <span class="text-white fw-semibold small">Test üçün xüsusi yanlış variantlar</span>
+                                <span class="badge bg-secondary bg-opacity-30 text-muted fw-normal ms-1" style="font-size:0.72rem;">istəyə bağlı</span>
+                            </label>
+                            <button type="button" class="btn btn-sm btn-outline-glass text-warning border-warning border-opacity-25 add-custom-opt-btn py-1 px-2">
+                                <i class="fa-solid fa-plus me-1"></i> Variant əlavə et
+                            </button>
+                        </div>
+
+                        <!-- Custom wrong options -->
+                        <div class="custom-opts-list d-flex flex-column gap-2 mb-2"></div>
+                        <div class="custom-opts-warning form-text text-danger small d-none"></div>
+
+                        <!-- Hidden input that carries JSON to Django -->
+                        {{ card_form.custom_options }}
+
+                        <div class="form-text text-muted" style="font-size:0.78rem;">
+                            Test rejimində yanlış seçim kimi istifadə olunur. Təkrar və ya düzgün cavab əlavə edilə bilməz.
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <!-- Add Card & Save Buttons -->
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3">
+            <button type="button" id="add-card-btn" class="btn btn-outline-glass w-100 w-sm-auto py-2 px-4 d-flex align-items-center justify-content-center gap-2">
+                <i class="fa-solid fa-plus text-success"></i> + Başqa Kart Əlavə Et
+            </button>
+            
+            <button type="submit" class="btn btn-gradient-primary w-100 w-sm-auto py-2 px-5 d-flex align-items-center justify-content-center gap-2">
+                <i class="fa-solid fa-floppy-disk"></i> Dəsti Yadda Saxla
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Template for adding dynamic card rows via JS -->
+<div id="empty-form-template" class="d-none">
+    <div class="glass-card p-4 card-row position-relative" draggable="true">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+            <span class="d-flex align-items-center gap-2">
+                <i class="fa-solid fa-grip-vertical drag-handle" title="Sürüşdürüb sırala"></i>
+                <span class="fw-bold text-muted card-number">Kart #__prefix__</span>
+                <span class="card-move-group">
+                    <button type="button" class="move-up-btn" title="Yuxarı" aria-label="Kartı yuxarı apar"><i class="fa-solid fa-arrow-up"></i></button>
+                    <button type="button" class="move-down-btn" title="Aşağı" aria-label="Kartı aşağı apar"><i class="fa-solid fa-arrow-down"></i></button>
+                </span>
+            </span>
+            <div class="d-flex align-items-center gap-3">
+                <button type="button" class="btn btn-sm btn-link text-info translate-row-btn p-0 text-decoration-none">
+                    <i class="fa-solid fa-language me-1"></i> Tərcümə et
+                </button>
+                <button type="button" class="btn btn-sm btn-link text-danger remove-card-btn p-0 text-decoration-none">
+                    <i class="fa-solid fa-trash"></i> Sil
+                </button>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <label class="form-label">Termin / Söz *</label>
+                <input type="text" name="cards-__prefix__-term" class="form-control" placeholder="Söz və ya Sual...">
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label">Məna / Tərif *</label>
+                <textarea name="cards-__prefix__-definition" class="form-control" rows="3" placeholder="Məna və ya Cavab..."></textarea>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label">Əlavə qəbul edilən cavablar</label>
+                <textarea name="cards-__prefix__-accepted_answers" class="form-control" rows="2" placeholder="Hər sətirdə bir alternativ"></textarea>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label">Kart şəkli</label>
+                <input type="file" name="cards-__prefix__-image" class="form-control form-control-sm" accept="image/*">
+                <label class="form-label mt-2">Şəklin göstəriləcəyi tərəf</label>
+                <select name="cards-__prefix__-image_side" class="form-control form-control-sm">
+                    <option value="front">Ön tərəf (termin)</option>
+                    <option value="back">Arxa tərəf (tərif)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Custom Distractor Options (template row) -->
+        <div class="custom-options-section mt-3 pt-3 border-top border-secondary border-opacity-25">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <label class="form-label mb-0 d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-list-check text-warning fs-6"></i>
+                    <span class="text-white fw-semibold small">Test üçün xüsusi yanlış variantlar</span>
+                    <span class="badge bg-secondary bg-opacity-30 text-muted fw-normal ms-1" style="font-size:0.72rem;">istəyə bağlı</span>
+                </label>
+                <button type="button" class="btn btn-sm btn-outline-glass text-warning border-warning border-opacity-25 add-custom-opt-btn py-1 px-2">
+                    <i class="fa-solid fa-plus me-1"></i> Variant əlavə et
+                </button>
+            </div>
+            <div class="custom-opts-list d-flex flex-column gap-2 mb-2"></div>
+            <div class="custom-opts-warning form-text text-danger small d-none"></div>
+            <input type="hidden" name="cards-__prefix__-custom_options" class="custom-opts-hidden" value="[]">
+            <input type="hidden" name="cards-__prefix__-position" value="0">
+            <div class="form-text text-muted" style="font-size:0.78rem;">
+                Test rejimində yanlış seçim kimi istifadə olunur. Təkrar və ya düzgün cavab əlavə edilə bilməz.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const addBtn = document.getElementById('add-card-btn');
+    const container = document.getElementById('cards-container');
+    const totalForms = document.getElementById('id_cards-TOTAL_FORMS');
+    const template = document.getElementById('empty-form-template').innerHTML;
+    const translateAllBtn = document.getElementById('translate-all-btn');
+    const setLanguage = "{{ form.language.value|default:'en'|escapejs }}";
+    const sourceLangSelect = document.getElementById('src-lang');
+    if (sourceLangSelect && Array.from(sourceLangSelect.options).some(o => o.value === setLanguage)) {
+        sourceLangSelect.value = setLanguage;
+    }
+
+    function updateCardNumbers() {
+        const rows = container.querySelectorAll('.card-row');
+        let filled = 0;
+        rows.forEach((row, idx) => {
+            const numSpan = row.querySelector('.card-number');
+            if (numSpan) numSpan.textContent = `Kart #${idx + 1}`;
+            const posInput = row.querySelector('input[name$="-position"]');
+            if (!posInput) return;
+            const idInput = row.querySelector('input[name$="-id"]');
+            const termInput = row.querySelector('input[name$="-term"]');
+            const definitionInput = row.querySelector('[name$="-definition"]');
+            const hasExisting = idInput && idInput.value;
+            const hasData = (termInput && termInput.value.trim()) || (definitionInput && definitionInput.value.trim());
+            if (hasExisting || hasData) {
+                posInput.value = idx;
+                filled += 1;
+            }
+        });
+        document.getElementById('card-counter').textContent = `Kart sayı: ${filled}`;
+    }
+
+    container.addEventListener('input', function (e) {
+        if (e.target.matches('input[name$="-term"], textarea[name$="-definition"]')) {
+            updateCardNumbers();
+        }
+    });
+
+    async function fetchTranslation(text, srcLang, targetLang) {        if (!text || !text.trim()) return '';
+        try {
+            const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${srcLang}|${targetLang}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.responseData && data.responseData.translatedText) {
+                    return data.responseData.translatedText;
+                }
+            }
+        } catch (err) {
+            console.error('Frontend translation failed, using backend fallback...', err);
+        }
+
+        // Fallback to backend API
+        try {
+            const res = await fetch(`/api/translate/?q=${encodeURIComponent(text)}&from=${srcLang}&to=${targetLang}`);
+            if (res.ok) {
+                const data = await res.json();
+                return data.translated_text || '';
+            }
+        } catch (e) {
+            console.error('Backend translation failed:', e);
+        }
+        return '';
+    }
+
+    async function translateSingleRow(row, btn) {
+        const termInput = row.querySelector('input[name$="-term"]');
+        const defInput = row.querySelector('[name$="-definition"]');
+        const srcLang = document.getElementById('src-lang').value;
+        const targetLang = document.getElementById('target-lang').value;
+
+        if (!termInput || !termInput.value.trim()) {
+            termInput.focus();
+            termInput.classList.add('is-invalid');
+            setTimeout(() => termInput.classList.remove('is-invalid'), 1500);
+            return;
+        }
+
+        const originalBtnHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Tərcümə edilir...';
+        btn.disabled = true;
+
+        const translation = await fetchTranslation(termInput.value.trim(), srcLang, targetLang);
+        if (translation) {
+            defInput.value = translation;
+            defInput.classList.add('is-valid');
+            setTimeout(() => defInput.classList.remove('is-valid'), 1500);
+        }
+
+        btn.innerHTML = originalBtnHtml;
+        btn.disabled = false;
+    }
+
+    // Single Row Translate Click
+    container.addEventListener('click', function(e) {
+        const translateBtn = e.target.closest('.translate-row-btn');
+        if (translateBtn) {
+            const row = translateBtn.closest('.card-row');
+            translateSingleRow(row, translateBtn);
+            return;
+        }
+
+        if (e.target.closest('.remove-card-btn')) {
+            const row = e.target.closest('.card-row');
+            row.remove();
+            updateCardNumbers();
+        }
+    });
+
+    // Translate All Rows
+    translateAllBtn.addEventListener('click', async function() {
+        const rows = container.querySelectorAll('.card-row');
+        const originalHtml = translateAllBtn.innerHTML;
+        translateAllBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Tərcümə olunur...';
+        translateAllBtn.disabled = true;
+
+        for (const row of rows) {
+            const btn = row.querySelector('.translate-row-btn');
+            if (btn) {
+                await translateSingleRow(row, btn);
+            }
+        }
+
+        translateAllBtn.innerHTML = originalHtml;
+        translateAllBtn.disabled = false;
+    });
+
+    // ── Kart sıralaması: sürüşdür və burax ────────────────────────────
+    let dragRow = null;
+    let dragAllowed = false;
+    container.addEventListener('mousedown', function (e) {
+        dragAllowed = !!e.target.closest('.drag-handle');
+    });
+    document.addEventListener('mouseup', function () {
+        dragAllowed = false;
+    });
+    container.addEventListener('dragstart', function (e) {
+        const row = e.target.closest('.card-row');
+        if (!row || !dragAllowed) {
+            e.preventDefault();
+            return;
+        }
+        dragRow = row;
+        row.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', 'card'); } catch (err) {}
+    });
+    container.addEventListener('dragover', function (e) {
+        if (!dragRow) return;
+        e.preventDefault();
+        const target = e.target.closest('.card-row');
+        if (!target || target === dragRow) return;
+        const rect = target.getBoundingClientRect();
+        const after = (e.clientY - rect.top) > rect.height / 2;
+        target.parentNode.insertBefore(dragRow, after ? target.nextSibling : target);
+    });
+    container.addEventListener('dragend', function () {
+        if (dragRow) {
+            dragRow.classList.remove('dragging');
+        }
+        dragRow = null;
+        dragAllowed = false;
+        updateCardNumbers();
+    });
+
+    // Klaviatura/klik ilə sıralama — drag işləməyən brauzerlər üçün
+    container.addEventListener('click', function (e) {
+        const upBtn = e.target.closest('.move-up-btn');
+        const downBtn = e.target.closest('.move-down-btn');
+        if (!upBtn && !downBtn) return;
+        const row = (upBtn || downBtn).closest('.card-row');
+        if (!row) return;
+        e.preventDefault();
+        if (upBtn && row.previousElementSibling) {
+            container.insertBefore(row, row.previousElementSibling);
+        } else if (downBtn && row.nextElementSibling) {
+            container.insertBefore(row.nextElementSibling, row);
+        }
+        updateCardNumbers();
+    });
+
+    // Add Card
+    addBtn.addEventListener('click', function() {
+        const currentFormCount = parseInt(totalForms.value);
+        const newFormHtml = template.replace(/__prefix__/g, currentFormCount);
+        container.insertAdjacentHTML('beforeend', newFormHtml);
+        totalForms.value = currentFormCount + 1;
+        updateCardNumbers();
+    });
+
+    // Handle Delete Checkbox
+    container.addEventListener('change', function(e) {
+        if (e.target.name && e.target.name.endsWith('-DELETE')) {
+            const row = e.target.closest('.card-row');
+            if (e.target.checked) {
+                row.style.opacity = '0.4';
+                row.style.filter = 'grayscale(100%)';
+            } else {
+                row.style.opacity = '1';
+                row.style.filter = 'none';
+            }
+        }
+    });
+
+    // ══════════════════════════════════════════════════
+    // ══════════════════════════════════════════════════
+    //  Custom wrong answer options
+    // ══════════════════════════════════════════════════
+
+    function normalizeOption(value) {
+        return String(value || '')
+            .replace(/\*\*/g, '').replace(/__/g, '').replace(/\*/g, '').replace(/`/g, '')
+            .replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+    }
+
+    function normalizeCorrect(row) {
+        const def = row.querySelector('[name$="-definition"]');
+        return normalizeOption(def ? def.value : '');
+    }
+
+    function parseHiddenOptions(hidden) {
+        const raw = (hidden.value || '').trim();
+        if (!raw) return [];
+        try {
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function syncOptions(row) {
+        const hidden = row.querySelector('.custom-opts-hidden, input[name$="-custom_options"]');
+        if (!hidden) return;
+        const warning = row.querySelector('.custom-opts-warning');
+        const correctKey = normalizeCorrect(row);
+        const seen = new Set();
+        const values = [];
+        let invalid = false;
+
+        row.querySelectorAll('.custom-opt-row').forEach(function (optRow) {
+            const input = optRow.querySelector('.custom-opt-input');
+            if (!input) return;
+            const text = input.value.trim();
+            const key = normalizeOption(text);
+            input.classList.remove('is-invalid');
+            if (!text) return;
+            if (!key || key === correctKey || seen.has(key)) {
+                input.classList.add('is-invalid');
+                invalid = true;
+                return;
+            }
+            seen.add(key);
+            values.push(text);
+        });
+
+        if (warning) warning.classList.toggle('d-none', !invalid);
+        hidden.value = JSON.stringify(values);
+    }
+
+    function addOptionRow(row, value) {
+        const list = row.querySelector('.custom-opts-list');
+        const hidden = row.querySelector('.custom-opts-hidden, input[name$="-custom_options"]');
+        if (!list || !hidden) return null;
+
+        const optRow = document.createElement('div');
+        optRow.className = 'custom-opt-row';
+        optRow.innerHTML = (
+            '<input type="text" class="form-control form-control-sm custom-opt-input" maxlength="200" ' +
+            'placeholder="Yanlış cavab variantı..." value="' + escapeHtml(value || '') + '">' +
+            '<button type="button" class="btn btn-sm btn-outline-glass text-warning edit-custom-opt" title="Redaktə et" aria-label="Variantı redaktə et"><i class="fa-solid fa-pen"></i></button>' +
+            '<button type="button" class="btn btn-sm btn-outline-glass text-danger remove-custom-opt" title="Sil" aria-label="Variantı sil"><i class="fa-solid fa-trash"></i></button>'
+        );
+        list.appendChild(optRow);
+
+        const input = optRow.querySelector('.custom-opt-input');
+        input.addEventListener('input', function () { syncOptions(row); });
+        input.addEventListener('blur', function () { syncOptions(row); });
+        optRow.querySelector('.edit-custom-opt').addEventListener('click', function () {
+            input.focus();
+            input.select();
+        });
+        optRow.querySelector('.remove-custom-opt').addEventListener('click', function () {
+            optRow.remove();
+            syncOptions(row);
+        });
+
+        syncOptions(row);
+        return input;
+    }
+
+    function initOptionsForRow(row) {
+        const hidden = row.querySelector('.custom-opts-hidden, input[name$="-custom_options"]');
+        const list = row.querySelector('.custom-opts-list');
+        if (!hidden || !list) return;
+        list.innerHTML = '';
+        parseHiddenOptions(hidden).forEach(function (opt) {
+            addOptionRow(row, opt);
+        });
+        syncOptions(row);
+    }
+
+    container.addEventListener('click', function (e) {
+        const addOptBtn = e.target.closest('.add-custom-opt-btn');
+        if (!addOptBtn) return;
+        const row = addOptBtn.closest('.card-row');
+        if (!row) return;
+        const input = addOptionRow(row, '');
+        if (input) input.focus();
+    });
+
+    // Düzgün cavab dəyişdikdə yanlış variantların yoxlanması yenilənsin.
+    container.addEventListener('input', function (e) {
+        if (e.target.matches('[name$="-definition"]')) {
+            const row = e.target.closest('.card-row');
+            if (row) syncOptions(row);
+        }
+    });
+
+    container.querySelectorAll('.card-row').forEach(function (row) {
+        initOptionsForRow(row);
+    });
+
+    updateCardNumbers();
+
+    // Yeni əlavə olunan kart üçün variant siyahısını hazırla
+    addBtn.addEventListener('click', function () {
+        setTimeout(function () {
+            const rows = container.querySelectorAll('.card-row');
+            const lastRow = rows[rows.length - 1];
+            if (lastRow) initOptionsForRow(lastRow);
+        }, 0);
+    });
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+
+{% block title %}Qovluqlarım · LI{% endblock %}
+
+{% block content %}
+<div class="container my-3">
+    <!-- Header Section -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h1 class="fw-bold mb-1"><i class="fa-solid fa-folder-open text-warning me-2"></i> Qovluqlarım</h1>
+            <p class="text-muted mb-0">Kart dəstlərinizi fənlər və ya mövzular üzrə qruplaşdırın.</p>
+        </div>
+        <div>
+            <button type="button" class="btn btn-gradient-success d-inline-flex align-items-center gap-2 px-4 py-2" data-bs-toggle="modal" data-bs-target="#createFolderModal">
+                <i class="fa-solid fa-folder-plus fs-5"></i> Yeni qovluq yarat
+            </button>
+        </div>
+    </div>
+
+    <!-- Folders Grid -->
+    {% if folders %}
+        <div class="row g-4">
+            {% for folder in folders %}
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="glass-card set-card h-100 d-flex flex-column p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-30 px-3 py-2 rounded-pill">
+                            <i class="fa-solid fa-layer-group me-1"></i> {{ folder.set_count }} dəst
+                        </span>
+                        
+                        <div class="dropdown">
+                            <button class="btn btn-link text-muted p-0" type="button" data-bs-toggle="dropdown">
+                                <i class="fa-solid fa-ellipsis-vertical fs-5"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end border-secondary shadow">
+                                <li>
+                                    <a class="dropdown-item" href="{% url 'edit_folder' folder.id %}">
+                                        <i class="fa-solid fa-pen-to-square me-2 text-warning"></i> Redaktə et
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider border-secondary"></li>
+                                <li>
+                                    <a class="dropdown-item text-danger" href="{% url 'delete_folder' folder.id %}">
+                                        <i class="fa-solid fa-trash me-2"></i> Qovluğu sil
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <h3 class="h4 fw-bold text-white mb-2">
+                        <i class="fa-solid fa-folder text-warning me-2"></i> {{ folder.title }}
+                    </h3>
+
+                    <p class="text-muted flex-grow-1 mb-4" style="font-size: 0.95rem;">
+                        {% if folder.description %}
+                            {{ folder.description|truncatewords:15 }}
+                        {% else %}
+                            <span class="fst-italic opacity-50">Təsvir əlavə edilməyib.</span>
+                        {% endif %}
+                    </p>
+
+                    <a href="{% url 'folder_detail' folder.id %}" class="btn btn-gradient-primary w-100 mt-auto d-flex align-items-center justify-content-center gap-2">
+                        Qovluğa Bax <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <!-- Empty State -->
+        <div class="glass-card text-center p-5 my-4">
+            <div class="mb-4">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning bg-opacity-10 p-4" style="width: 90px; height: 90px;">
+                    <i class="fa-solid fa-folder-plus text-warning fs-1"></i>
+                </div>
+            </div>
+            <h3 class="fw-bold mb-2">Hələ heç bir qovluğunuz yoxdur</h3>
+            <p class="text-muted mx-auto mb-4" style="max-width: 480px;">
+                Dəstlərinizi səliqəli şəkildə saxlamaq üçün ilk qovluğunuzu yaradın!
+            </p>
+            <button type="button" class="btn btn-gradient-success px-4 py-2" data-bs-toggle="modal" data-bs-target="#createFolderModal">
+                <i class="fa-solid fa-plus me-2"></i> Qovluq Yarat
+            </button>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Modal: Create Folder -->
+<div class="modal fade" id="createFolderModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-secondary text-white p-3">
+            <div class="modal-header border-secondary border-opacity-25 pb-3">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-folder-plus text-warning me-2"></i> Yeni qovluq yarat</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'folder_list' %}">
+                {% csrf_token %}
+                <div class="modal-body py-3">
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label">Qovluğun adı *</label>
+                        {{ form.title }}
+                    </div>
+                    <div class="mb-2">
+                        <label for="{{ form.description.id_for_label }}" class="form-label">Təsvir</label>
+                        {{ form.description }}
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25 pt-3">
+                    <button type="button" class="btn btn-outline-glass" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-gradient-success">Yarat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

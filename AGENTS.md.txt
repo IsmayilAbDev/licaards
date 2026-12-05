@@ -1,0 +1,26 @@
+# LI Project – Token Efficiency Rules
+
+Follow these rules for every task:
+
+1. Inspect only files directly related to the current task.
+2. Never scan the entire project unless absolutely necessary.
+3. Never reread files that have not changed.
+4. Avoid unnecessary explanations and long reports.
+5. Make small, targeted code changes.
+6. Never rewrite entire files when a small edit is sufficient.
+7. Do not refactor unrelated code.
+8. Reuse existing components, functions and utilities.
+9. Run only relevant tests.
+10. Avoid repeating completed checks.
+11. Do not generate unnecessary documentation.
+12. If information is missing, inspect only the relevant files.
+13. Stop once the requested task is completed and verified.
+14. Prioritize correctness and existing functionality over token savings.
+
+### Final Response
+Keep the final report short:
+- Changes made
+- Tests performed
+- Remaining issues
+
+Never claim unverified fixes.

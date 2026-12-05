@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Qeydiyyat · LI{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="auth-wrap">
+        <aside class="auth-aside">
+            <div>
+                <span class="eyebrow"><span class="dot"></span> LI · Learn Intelligence</span>
+                <h2>Öyrənməyə başla.</h2>
+                <p>İlk dəstini yarat və məşqə başla.</p>
+            </div>
+        </aside>
+
+        <div class="auth-panel">
+            <h1>Hesab yaradın</h1>
+            <p class="auth-sub">Bir neçə saniyəyə qeydiyyatdan keçin.</p>
+            <form method="post">
+                {% csrf_token %}
+                {{ form|crispy }}
+                <button type="submit" class="btn btn-gradient-success w-100 py-2">Qeydiyyatdan keç</button>
+            </form>
+            <p class="auth-switch">
+                Hesabın var? <a href="{% url 'login' %}">Giriş</a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

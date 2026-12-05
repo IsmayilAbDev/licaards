@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ set.title }} · Uyğunlaşdırma Oyunu · LI{% endblock %}
+
+{% block extra_css %}
+{% endblock %}
+
+{% block content %}
+<div class="container my-3" style="max-width: 950px;">
+    <!-- Top Header & Timer -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <a href="{% url 'study' set.id %}" class="btn btn-outline-glass btn-sm mb-2">
+                <i class="fa-solid fa-arrow-left me-1"></i> Flashcard-a Qayıt
+            </a>
+            <h1 class="fw-bold mb-0 text-white"><i class="fa-solid fa-puzzle-piece text-warning me-2"></i> {{ set.title }}</h1>
+        </div>
+
+        <div class="d-flex align-items-center gap-3">
+            <div class="glass-card px-4 py-2 d-flex align-items-center gap-2">
+                <i class="fa-solid fa-stopwatch text-warning fs-5"></i>
+                <span class="text-muted small">Vaxt:</span>
+                <span id="game-timer" class="fw-bold text-white fs-5" style="font-family: monospace;">0.0s</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Match Game Container -->
+    <div id="match-container">
+        <div class="alert alert-dark border-secondary bg-opacity-50 text-center mb-4 py-2">
+            <i class="fa-solid fa-circle-info text-info me-2"></i> Uyğun söz və mənaları cütləşdirin.
+        </div>
+
+        <div class="match-grid mb-4" id="match-grid">
+            <!-- Tiles populated by JS -->
+        </div>
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="victory-screen" class="glass-card p-5 text-center d-none my-4">
+        <div class="mb-4">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning bg-opacity-20 p-4" style="width: 100px; height: 100px;">
+                <i class="fa-solid fa-bolt text-warning fs-1"></i>
+            </div>
+        </div>
+
+        <h2 class="fw-bold text-white mb-2">Uyğunlaşdırma tamamlandı</h2>
+        <p class="text-muted mb-4">Bütün cütləri tapdınız.</p>
+
+        <div class="d-inline-block p-4 rounded-4 bg-dark bg-opacity-50 border border-secondary mb-4">
+            <span class="text-muted d-block small mb-1">Vaxt</span>
+            <h2 class="fw-bold text-warning mb-0" id="final-time">0.0s</h2>
+        </div>
+
+        <div class="d-flex justify-content-center gap-3">
+            <button type="button" id="restart-match-btn" class="btn btn-outline-glass px-4">
+                <i class="fa-solid fa-rotate-right me-2"></i> Yenidən Oyna
+            </button>
+            <a href="{% url 'study' set.id %}" class="btn btn-gradient-primary px-4">
+                <i class="fa-solid fa-clone me-2"></i> Flashcard-a Keç
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const tilesData = {{ tiles_json|safe }};
+    const PROGRESS_URL = "{% url 'record_progress' %}";
+    const CSRF_TOKEN = "{{ csrf_token }}";
+    let selectedTile = null;
+    let matchedCount = 0;
+    let timerInterval = null;
+    let startTime = null;
+    let gameStarted = false;
+
+    const grid = document.getElementById('match-grid');
+    const timerElem = document.getElementById('game-timer');
+    const matchContainer = document.getElementById('match-container');
+    const victoryScreen = document.getElementById('victory-screen');
+    const restartBtn = document.getElementById('restart-match-btn');
+
+    function recordMatch(cardId, correct) {
+        fetch(PROGRESS_URL, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': CSRF_TOKEN,
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: new URLSearchParams({
+                card_id: cardId,
+                correct: correct ? '1' : '0',
+                mode: 'match'
+            }).toString()
+        }).catch(function () {});
+    }
+
+    function startTimer() {
+        if (gameStarted) return;
+        gameStarted = true;
+        startTime = Date.now();
+        timerInterval = setInterval(() => {
+            const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+            timerElem.textContent = `${elapsed}s`;
+        }, 100);
+    }
+
+    function stopTimer() {
+        clearInterval(timerInterval);
+        return ((Date.now() - startTime) / 1000).toFixed(1);
+    }
+
+    function initGame() {
+        grid.innerHTML = '';
+        selectedTile = null;
+        matchedCount = 0;
+        gameStarted = false;
+        clearInterval(timerInterval);
+        timerElem.textContent = '0.0s';
+        matchContainer.classList.remove('d-none');
+        victoryScreen.classList.add('d-none');
+
+        // Shuffle tiles
+        const tiles = [...tilesData];
+        tiles.sort(() => Math.random() - 0.5);
+
+        tiles.forEach(tile => {
+            const div = document.createElement('div');
+            div.className = 'match-tile';
+            div.dataset.id = tile.id;
+            div.dataset.matchId = tile.match_id;
+            div.tabIndex = 0;
+            div.setAttribute('role', 'button');
+            div.setAttribute('aria-label', tile.text);
+            div.textContent = tile.text;
+
+            div.addEventListener('click', function() {
+                startTimer();
+
+                if (div.classList.contains('matched') || div.classList.contains('selected')) return;
+
+                if (!selectedTile) {
+                    // First tile selection
+                    selectedTile = div;
+                    div.classList.add('selected');
+                } else {
+                    // Second tile selection
+                    const prevTile = selectedTile;
+                    
+                    if (prevTile.dataset.id === div.dataset.id) return;
+
+                    if (prevTile.dataset.matchId === div.dataset.matchId) {
+                        // Correct Match!
+                        prevTile.classList.remove('selected');
+                        prevTile.classList.add('matched');
+                        div.classList.add('matched');
+                        prevTile.tabIndex = -1;
+                        div.tabIndex = -1;
+                        selectedTile = null;
+                        matchedCount++;
+                        recordMatch(prevTile.dataset.matchId, true);
+
+                        if (matchedCount === {{ pair_count }}) {
+                            const finalTime = stopTimer();
+                            setTimeout(() => {
+                                matchContainer.classList.add('d-none');
+                                victoryScreen.classList.remove('d-none');
+                                document.getElementById('final-time').textContent = `${finalTime}s`;
+                            }, 500);
+                        }
+                    } else {
+                        // Wrong Match!
+                        div.classList.add('wrong-flash');
+                        prevTile.classList.add('wrong-flash');
+                        recordMatch(prevTile.dataset.matchId, false);
+
+                        setTimeout(() => {
+                            div.classList.remove('wrong-flash', 'selected');
+                            prevTile.classList.remove('wrong-flash', 'selected');
+                            selectedTile = null;
+                        }, 450);
+                    }
+                }
+            });
+
+            div.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    div.click();
+                }
+            });
+
+            grid.appendChild(div);
+        });
+    }
+
+    restartBtn.addEventListener('click', initGame);
+
+    initGame();
+});
+</script>
+{% endblock %}

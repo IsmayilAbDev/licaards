@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Qovluqlara Əlavə Et - {{ set.title }} · LI{% endblock %}
+
+{% block content %}
+<div class="container my-5" style="max-width: 600px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <a href="{% url 'study' set.id %}" class="btn btn-outline-glass btn-sm mb-2">
+                <i class="fa-solid fa-arrow-left me-1"></i> Dəstə Qayıt
+            </a>
+            <h1 class="fw-bold mb-0 text-white"><i class="fa-solid fa-folder-plus text-warning me-2"></i> Qovluqlara Əlavə Et</h1>
+            <p class="text-muted mb-0">"<strong class="text-white">{{ set.title }}</strong>" dəstini qovluqlara daxil edin və ya çıxarın.</p>
+        </div>
+    </div>
+
+    <div class="glass-card p-4">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+
+            {% if user_folders %}
+                <div class="d-flex flex-column gap-3 mb-4">
+                    {% for folder in user_folders %}
+                        <div class="glass-card p-3 d-flex justify-content-between align-items-center">
+                            <div class="form-check m-0">
+                                <input class="form-check-input" type="checkbox" name="folder_ids" value="{{ folder.id }}" id="folder_{{ folder.id }}" {% if folder.id in set_folder_ids %}checked{% endif %}>
+                                <label class="form-check-label fw-bold text-white fs-5 ms-2 cursor-pointer" for="folder_{{ folder.id }}">
+                                    <i class="fa-solid fa-folder text-warning me-2"></i> {{ folder.title }}
+                                </label>
+                            </div>
+                            <span class="badge bg-dark border border-secondary text-muted">{{ folder.sets.count }} dəst</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="alert alert-dark text-center my-3">
+                    <p class="mb-2">Hələ heç bir qovluğunuz yoxdur.</p>
+                    <a href="{% url 'folder_list' %}" class="btn btn-gradient-success btn-sm">Yeni qovluq yarat</a>
+                </div>
+            {% endif %}
+
+            <div class="d-flex gap-3 justify-content-end">
+                <a href="{% url 'study' set.id %}" class="btn btn-outline-glass px-4">Ləğv et</a>
+                {% if user_folders %}
+                    <button type="submit" class="btn btn-gradient-primary px-4 fw-bold">
+                        <i class="fa-solid fa-check me-2"></i> Qovluqları Yenilə
+                    </button>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

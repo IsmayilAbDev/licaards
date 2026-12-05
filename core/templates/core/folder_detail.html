@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ folder.title }} - Qovluq · LI{% endblock %}
+
+{% block content %}
+<div class="container my-3">
+    <!-- Top Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <a href="{% url 'folder_list' %}" class="btn btn-outline-glass btn-sm mb-2">
+                <i class="fa-solid fa-arrow-left me-1"></i> Qovluqlara Qayıt
+            </a>
+            <h1 class="fw-bold mb-1 text-white">
+                <i class="fa-solid fa-folder-open text-warning me-2"></i> {{ folder.title }}
+            </h1>
+            {% if folder.description %}
+                <p class="text-muted mb-0">{{ folder.description }}</p>
+            {% endif %}
+        </div>
+        <div class="d-flex gap-2">
+            {% if available_sets %}
+                <button type="button" class="btn btn-gradient-primary d-inline-flex align-items-center gap-2 px-4 py-2" data-bs-toggle="modal" data-bs-target="#addSetModal">
+                    <i class="fa-solid fa-plus fs-5"></i> Qovluğa dəst əlavə et
+                </button>
+            {% endif %}
+            <a href="{% url 'edit_folder' folder.id %}" class="btn btn-outline-glass text-warning py-2 px-3" title="Qovluğu redaktə et">
+                <i class="fa-solid fa-pen-to-square"></i> Redaktə et
+            </a>
+            <a href="{% url 'delete_folder' folder.id %}" class="btn btn-outline-glass text-danger py-2 px-3" title="Qovluğu sil">
+                <i class="fa-solid fa-trash"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Sets inside this folder -->
+    <h4 class="fw-bold text-white mb-3">
+        <i class="fa-solid fa-layer-group text-indigo me-2"></i> Qovluqdakı Dəstlər ({{ folder_sets|length }})
+    </h4>
+
+    {% if folder_sets %}
+        <div class="row g-4 mb-4">
+            {% for set in folder_sets %}
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="glass-card set-card h-100 d-flex flex-column p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="badge badge-mode">
+                            <i class="fa-solid fa-cards me-1"></i> {{ set.card_count }} kart
+                        </span>
+                        
+                        <div class="d-flex align-items-center gap-2">
+                            <a href="{% url 'edit_set' set.id %}" class="btn btn-sm btn-link text-warning p-0 text-decoration-none" title="Dəsti redaktə et">
+                                <i class="fa-solid fa-pen-to-square fs-6"></i>
+                            </a>
+                            <a href="{% url 'delete_set' set.id %}" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" title="Dəsti sil">
+                                <i class="fa-solid fa-trash fs-6"></i>
+                            </a>
+                            <form method="post" action="{% url 'folder_detail' folder.id %}" class="m-0 ms-1">
+                                {% csrf_token %}
+                                <input type="hidden" name="remove_set_id" value="{{ set.id }}">
+                                <button type="submit" class="btn btn-sm btn-link text-muted p-0 text-decoration-none" title="Qovluqdan çıxar">
+                                    <i class="fa-solid fa-folder-minus fs-6"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <h3 class="h4 fw-bold text-white mb-2">{{ set.title }}</h3>
+                    <p class="text-muted flex-grow-1 mb-3" style="font-size: 0.95rem;">
+                        {% if set.description %}
+                            {{ set.description|truncatewords:15 }}
+                        {% endif %}
+                    </p>
+
+                    <!-- Tags -->
+                    {% if set.tags.all %}
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            {% for tag in set.tags.all %}
+                                <span class="badge bg-secondary bg-opacity-20 text-indigo border border-indigo border-opacity-30 rounded-pill" style="color: #a5b4fc;">
+                                    #{{ tag.name }}
+                                </span>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <!-- Study Action Buttons -->
+                    <div class="d-flex flex-column gap-2 mt-auto">
+                        <a href="{% url 'study' set.id %}" class="btn btn-gradient-primary w-100 d-flex align-items-center justify-content-center gap-2">
+                            <i class="fa-solid fa-clone"></i> Flashcard
+                        </a>
+                        
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'test_setup' set.id %}" class="btn btn-outline-glass flex-fill d-flex align-items-center justify-content-center gap-2 btn-sm py-2">
+                                <i class="fa-solid fa-square-check text-info"></i> Test
+                            </a>
+                            <a href="{% url 'match_mode' set.id %}" class="btn btn-outline-glass flex-fill d-flex align-items-center justify-content-center gap-2 btn-sm py-2">
+                                <i class="fa-solid fa-puzzle-piece text-warning"></i> Uyğunlaşdır
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <!-- Empty State -->
+        <div class="glass-card text-center p-5 my-4">
+            <h3 class="fw-bold mb-2">Bu qovluq hələ boşdur</h3>
+            <p class="text-muted mx-auto mb-4" style="max-width: 450px;">
+                Daha əvvəl yaratdığınız kart dəstlərindən birini bu qovluğa əlavə edin.
+            </p>
+            {% if available_sets %}
+                <button type="button" class="btn btn-gradient-primary px-4 py-2" data-bs-toggle="modal" data-bs-target="#addSetModal">
+                    <i class="fa-solid fa-plus me-2"></i> Qovluğa dəst əlavə et
+                </button>
+            {% else %}
+                <a href="{% url 'create_set' %}" class="btn btn-gradient-success px-4 py-2">
+                    <i class="fa-solid fa-plus me-2"></i> Yeni dəst
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+<!-- Modal: Add Set to Folder -->
+{% if available_sets %}
+<div class="modal fade" id="addSetModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-secondary text-white p-3">
+            <div class="modal-header border-secondary border-opacity-25 pb-3">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-plus-circle text-indigo me-2"></i> Qovluğa dəst əlavə et</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'folder_detail' folder.id %}">
+                {% csrf_token %}
+                <div class="modal-body py-3">
+                    <label class="form-label">Əlavə etmək istədiyiniz dəsti seçin:</label>
+                    <select name="add_set_id" class="form-select" required>
+                        <option value="" disabled selected>-- Dəst Seçin --</option>
+                        {% for s in available_sets %}
+                            <option value="{{ s.id }}">{{ s.title }} ({{ s.cards.count }} kart)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25 pt-3">
+                    <button type="button" class="btn btn-outline-glass" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-gradient-primary">Əlavə et</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
