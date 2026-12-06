@@ -126,6 +126,33 @@ class Card(models.Model):
         return self.term
 
 
+class TranslationCache(models.Model):
+    """Server-side tərcümə cache-i — eyni mətn təkrar API-yə göndərilmir."""
+    source_lang = models.CharField(max_length=10)
+    target_lang = models.CharField(max_length=10)
+    source_hash = models.CharField(max_length=64, db_index=True)
+    source_text = models.TextField()
+    translated_text = models.TextField()
+    provider = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['source_lang', 'target_lang', 'source_hash'],
+                name='uniq_translation_cache',
+            )
+        ]
+        indexes = [
+            models.Index(fields=['source_lang', 'target_lang']),
+        ]
+
+    def __str__(self):
+        return f"{self.source_lang}->{self.target_lang}: {self.source_text[:40]}"
+
+
 class Folder(models.Model):
     """Qovluq - bir neçə kart dəstini qruplaşdırmaq üçün"""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='folders')

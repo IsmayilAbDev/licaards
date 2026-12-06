@@ -67,6 +67,14 @@
                         <option value="ru">Rus (RU)</option>
                         <option value="tr">Türk (TR)</option>
                         <option value="de">Alman (DE)</option>
+                        <option value="es">İspan (ES)</option>
+                        <option value="fr">Fransız (FR)</option>
+                        <option value="it">İtalyan (IT)</option>
+                        <option value="pt">Portuqal (PT)</option>
+                        <option value="ar">Ərəb (AR)</option>
+                        <option value="zh">Çin (ZH)</option>
+                        <option value="ja">Yapon (JA)</option>
+                        <option value="ko">Koreya (KO)</option>
                     </select>
                     <i class="fa-solid fa-arrow-right text-muted"></i>
                     <select id="target-lang" class="form-select form-select-sm border-secondary" style="max-width: 140px;">
@@ -75,12 +83,27 @@
                         <option value="ru">Rus (RU)</option>
                         <option value="tr">Türk (TR)</option>
                         <option value="de">Alman (DE)</option>
+                        <option value="es">İspan (ES)</option>
+                        <option value="fr">Fransız (FR)</option>
+                        <option value="it">İtalyan (IT)</option>
+                        <option value="pt">Portuqal (PT)</option>
+                        <option value="ar">Ərəb (AR)</option>
+                        <option value="zh">Çin (ZH)</option>
+                        <option value="ja">Yapon (JA)</option>
+                        <option value="ko">Koreya (KO)</option>
                     </select>
                 </div>
                 <div class="col-12 col-md-6 text-md-end">
                     <button type="button" id="translate-all-btn" class="btn btn-outline-glass btn-sm py-2 px-3 text-info border-info border-opacity-30">
                         <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Bütün kartları tərcümə et
                     </button>
+                </div>
+                <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span id="translation-status" class="translation-status small text-muted" role="status" aria-live="polite"></span>
+                    <label class="form-check form-switch m-0 d-flex align-items-center gap-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="translation-overwrite" checked>
+                        <span class="form-check-label small text-muted">Boş olmayan tərifi də əvəz et</span>
+                    </label>
                 </div>
             </div>
         </div>
@@ -315,92 +338,203 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    async function fetchTranslation(text, srcLang, targetLang) {        if (!text || !text.trim()) return '';
-        try {
-            const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${srcLang}|${targetLang}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (data.responseData && data.responseData.translatedText) {
-                    return data.responseData.translatedText;
-                }
-            }
-        } catch (err) {
-            console.error('Frontend translation failed, using backend fallback...', err);
-        }
+    const TRANSLATE_URL = "{% url 'translate_text' %}";
+    const TRANSLATE_BATCH_URL = "{% url 'translate_batch' %}";
+    const TRANSLATE_CSRF = "{{ csrf_token }}";
+    const translationStatus = document.getElementById('translation-status');
+    const translationOverwrite = document.getElementById('translation-overwrite');
 
-        // Fallback to backend API
-        try {
-            const res = await fetch(`/api/translate/?q=${encodeURIComponent(text)}&from=${srcLang}&to=${targetLang}`);
-            if (res.ok) {
-                const data = await res.json();
-                return data.translated_text || '';
-            }
-        } catch (e) {
-            console.error('Backend translation failed:', e);
-        }
-        return '';
+    function setTranslationStatus(message, kind) {
+        if (!translationStatus) return;
+        translationStatus.textContent = message || '';
+        translationStatus.classList.toggle('is-error', kind === 'error');
+        translationStatus.classList.toggle('is-success', kind === 'success');
     }
 
-    async function translateSingleRow(row, btn) {
+    async function translationRequest(url, payload) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': TRANSLATE_CSRF
+            },
+            body: JSON.stringify(payload)
+        });
+        let data = {};
+        try { data = await response.json(); } catch (err) {}
+        if (!response.ok) {
+            throw new Error(data.error || 'Tərcümə alınmadı.');
+        }
+        return data;
+    }
+
+    async function fetchTranslation(text, srcLang, targetLang) {
+        if (!text || !text.trim()) return null;
+        return translationRequest(TRANSLATE_URL, {
+            text: text.trim(),
+            from: srcLang,
+            to: targetLang
+        });
+    }
+
+    async function fetchBatchTranslations(texts, srcLang, targetLang) {
+        return translationRequest(TRANSLATE_BATCH_URL, {
+            texts: texts,
+            from: srcLang,
+            to: targetLang
+        });
+    }
+
+    function shouldUpdateDefinition(defInput) {
+        if (!defInput) return false;
+        if (!defInput.value.trim()) return true;
+        return !translationOverwrite || translationOverwrite.checked;
+    }
+
+    function markTranslated(defInput) {
+        defInput.classList.add('is-valid');
+        setTimeout(function () { defInput.classList.remove('is-valid'); }, 1500);
+    }
+
+    async function translateSingleRow(row, btn, silent) {
         const termInput = row.querySelector('input[name$="-term"]');
         const defInput = row.querySelector('[name$="-definition"]');
         const srcLang = document.getElementById('src-lang').value;
         const targetLang = document.getElementById('target-lang').value;
 
-        if (!termInput || !termInput.value.trim()) {
-            termInput.focus();
+        if (!termInput || !defInput) return false;
+        if (!termInput.value.trim()) {
             termInput.classList.add('is-invalid');
-            setTimeout(() => termInput.classList.remove('is-invalid'), 1500);
-            return;
+            setTimeout(function () { termInput.classList.remove('is-invalid'); }, 1500);
+            if (!silent) setTranslationStatus('Əvvəlcə termin daxil edin.', 'error');
+            return false;
+        }
+        if (!shouldUpdateDefinition(defInput)) {
+            if (!silent) setTranslationStatus('Bu kartın tərifi artıq doludur.', 'error');
+            return false;
         }
 
         const originalBtnHtml = btn.innerHTML;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Tərcümə edilir...';
         btn.disabled = true;
 
-        const translation = await fetchTranslation(termInput.value.trim(), srcLang, targetLang);
-        if (translation) {
-            defInput.value = translation;
-            defInput.classList.add('is-valid');
-            setTimeout(() => defInput.classList.remove('is-valid'), 1500);
+        try {
+            const data = await fetchTranslation(termInput.value.trim(), srcLang, targetLang);
+            if (!data || !data.translated_text) throw new Error('Tərcümə alınmadı.');
+            defInput.value = data.translated_text;
+            markTranslated(defInput);
+            if (!silent) setTranslationStatus('Tərcümə hazırdır.', 'success');
+            return true;
+        } catch (error) {
+            if (!silent) setTranslationStatus(error.message || 'Tərcümə alınmadı.', 'error');
+            return false;
+        } finally {
+            btn.innerHTML = originalBtnHtml;
+            btn.disabled = false;
         }
-
-        btn.innerHTML = originalBtnHtml;
-        btn.disabled = false;
     }
 
     // Single Row Translate Click
-    container.addEventListener('click', function(e) {
+    container.addEventListener('click', function (e) {
         const translateBtn = e.target.closest('.translate-row-btn');
         if (translateBtn) {
             const row = translateBtn.closest('.card-row');
-            translateSingleRow(row, translateBtn);
+            if (row) translateSingleRow(row, translateBtn, false);
             return;
         }
 
         if (e.target.closest('.remove-card-btn')) {
             const row = e.target.closest('.card-row');
-            row.remove();
-            updateCardNumbers();
+            if (row) {
+                row.remove();
+                updateCardNumbers();
+            }
         }
     });
 
-    // Translate All Rows
-    translateAllBtn.addEventListener('click', async function() {
-        const rows = container.querySelectorAll('.card-row');
+    // Batch translate: one request for all cards.
+    translateAllBtn.addEventListener('click', async function () {
+        const allRows = Array.from(container.querySelectorAll('.card-row'));
+        const candidateRows = allRows.filter(function (row) {
+            const term = row.querySelector('input[name$="-term"]');
+            const definition = row.querySelector('[name$="-definition"]');
+            return (term && term.value.trim()) || (definition && definition.value.trim());
+        });
+        const rows = candidateRows.filter(function (row) {
+            const term = row.querySelector('input[name$="-term"]');
+            const definition = row.querySelector('[name$="-definition"]');
+            return term && term.value.trim() && shouldUpdateDefinition(definition);
+        });
+        const skipped = candidateRows.length - rows.length;
+
+        if (!rows.length) {
+            setTranslationStatus(
+                skipped ? 'Boş olmayan təriflər dəyişdirilmədi.' : 'Tərcümə üçün kart yoxdur.',
+                'error'
+            );
+            return;
+        }
+
+        const srcLang = document.getElementById('src-lang').value;
+        const targetLang = document.getElementById('target-lang').value;
+        const terms = rows.map(function (row) {
+            return row.querySelector('input[name$="-term"]').value.trim();
+        });
         const originalHtml = translateAllBtn.innerHTML;
         translateAllBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Tərcümə olunur...';
         translateAllBtn.disabled = true;
+        setTranslationStatus('Tərcümə olunur...', '');
 
-        for (const row of rows) {
-            const btn = row.querySelector('.translate-row-btn');
-            if (btn) {
-                await translateSingleRow(row, btn);
+        try {
+            let results;
+            try {
+                const data = await fetchBatchTranslations(terms, srcLang, targetLang);
+                results = data.translations || [];
+            } catch (batchError) {
+                // If the batch endpoint is unavailable, fall back to safe row-by-row translation.
+                let fallbackCount = 0;
+                for (const row of rows) {
+                    const button = row.querySelector('.translate-row-btn');
+                    if (button && await translateSingleRow(row, button, true)) fallbackCount += 1;
+                }
+                if (fallbackCount) {
+                    setTranslationStatus(fallbackCount + ' kart tərcümə olundu.', 'success');
+                    return;
+                }
+                throw batchError;
             }
-        }
 
-        translateAllBtn.innerHTML = originalHtml;
-        translateAllBtn.disabled = false;
+            const bySource = new Map();
+            results.forEach(function (item) {
+                if (item && item.source && item.translated_text) {
+                    bySource.set(item.source, item);
+                }
+            });
+
+            let translatedCount = 0;
+            rows.forEach(function (row) {
+                const term = row.querySelector('input[name$="-term"]').value.trim();
+                const definition = row.querySelector('[name$="-definition"]');
+                const result = bySource.get(term);
+                if (result && result.translated_text && shouldUpdateDefinition(definition)) {
+                    definition.value = result.translated_text;
+                    markTranslated(definition);
+                    translatedCount += 1;
+                }
+            });
+
+            if (translatedCount) {
+                const suffix = skipped ? ' ' + skipped + ' kart atlandı.' : '';
+                setTranslationStatus(translatedCount + ' kart tərcümə olundu.' + suffix, 'success');
+            } else {
+                setTranslationStatus('Tərcümə alınmadı.', 'error');
+            }
+        } catch (error) {
+            setTranslationStatus(error.message || 'Tərcümə alınmadı.', 'error');
+        } finally {
+            translateAllBtn.innerHTML = originalHtml;
+            translateAllBtn.disabled = false;
+        }
     });
 
     // ── Kart sıralaması: sürüşdür və burax ────────────────────────────

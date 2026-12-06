@@ -1450,6 +1450,14 @@ a {
     color: #0A092D;
 }
 
+.translation-status {
+    min-height: 1.1rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+.translation-status.is-error { color: var(--li-red); }
+.translation-status.is-success { color: var(--li-mint); }
+
 .li-tag-strip {
     display: flex;
     flex-wrap: wrap;

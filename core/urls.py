@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path('', views.home, name='home'),
     path('api/translate/', views.translate_text, name='translate_text'),
+    path('api/translate/batch/', views.translate_batch_view, name='translate_batch'),
     path('api/progress/record/', views.record_progress, name='record_progress'),
     path('sets/create/', views.create_set, name='create_set'),
     path('sets/<int:set_id>/', views.study, name='study'),

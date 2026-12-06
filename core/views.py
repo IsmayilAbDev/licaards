@@ -2,8 +2,6 @@ import random
 import json
 import re
 import unicodedata
-import urllib.parse
-import urllib.request
 from datetime import timedelta
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
@@ -18,10 +16,11 @@ from django.utils import timezone
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.utils.http import urlencode
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_http_methods
 from .models import (Set, Card, Folder, Tag, UserProfile, CardProgress,
                      StudyEvent, register_study_event, LANGUAGE_CHOICES, THEME_CHOICES)
 from .forms import SetForm, CardForm, CardFormSet, FolderForm, UserProfileForm, RegisterForm
+from .translation import TranslationError, translate_batch
 from .templatetags.li_extras import strip_rich_markup
 
 
@@ -205,25 +204,79 @@ def _user_stats(user, days=30):
 
 
 
+def _translation_request_data(request):
+    if request.method == 'POST':
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except (ValueError, UnicodeDecodeError):
+            raise TranslationError('Sorğu formatı düzgün deyil.')
+        if not isinstance(payload, dict):
+            raise TranslationError('Sorğu formatı düzgün deyil.')
+        return payload
+    return {
+        'text': request.GET.get('q', ''),
+        'from': request.GET.get('from', 'en'),
+        'to': request.GET.get('to', 'az'),
+    }
+
+
 @login_required
+@require_http_methods(['GET', 'POST'])
 def translate_text(request):
-    """Backend ehtiyat tərcümə API endpoint-i"""
-    text = request.GET.get('q', '').strip()
-    src_lang = request.GET.get('from', 'en').strip()
-    target_lang = request.GET.get('to', 'az').strip()
-    
-    if not text:
-        return JsonResponse({'error': 'Mətn daxil edilməyib'}, status=400)
-        
+    """Server-side tərcümə endpoint-i. API açarları frontend-ə verilmir."""
     try:
-        url = f"https://api.mymemory.translated.net/get?q={urllib.parse.quote(text)}&langpair={src_lang}|{target_lang}"
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req, timeout=5) as response:
-            data = json.loads(response.read().decode('utf-8'))
-            translated_text = data.get('responseData', {}).get('translatedText', '')
-            return JsonResponse({'translated_text': translated_text})
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        payload = _translation_request_data(request)
+        text = str(payload.get('text') or payload.get('q') or '').strip()
+        if not text:
+            return JsonResponse({'error': 'Mətn daxil edilməyib.'}, status=400)
+        results = translate_batch(
+            [text],
+            source=str(payload.get('from') or 'en'),
+            target=str(payload.get('to') or 'az'),
+            user=request.user,
+        )
+        item = results[0]
+        if not item.get('translated_text'):
+            return JsonResponse(
+                {'error': item.get('error') or 'Tərcümə alınmadı.'},
+                status=502,
+            )
+        return JsonResponse({
+            'translated_text': item['translated_text'],
+            'provider': item.get('provider', ''),
+            'cached': bool(item.get('cached')),
+        })
+    except TranslationError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
+    except Exception:
+        return JsonResponse({'error': 'Tərcümə zamanı gözlənilməz xəta baş verdi.'}, status=500)
+
+
+@login_required
+@require_POST
+def translate_batch_view(request):
+    """Bir neçə kart terminini tək sorğuda tərcümə edir."""
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+        if not isinstance(payload, dict):
+            raise TranslationError('Sorğu formatı düzgün deyil.')
+        texts = payload.get('texts') or []
+        if not isinstance(texts, list):
+            raise TranslationError('Mətn siyahısı düzgün deyil.')
+        results = translate_batch(
+            texts,
+            source=str(payload.get('from') or 'en'),
+            target=str(payload.get('to') or 'az'),
+            user=request.user,
+        )
+        return JsonResponse({'translations': results, 'count': len(results)})
+    except TranslationError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'error': 'Sorğu formatı düzgün deyil.'}, status=400)
+    except Exception:
+        return JsonResponse({'error': 'Tərcümə zamanı gözlənilməz xəta baş verdi.'}, status=500)
+
 
 @login_required
 def home(request):
