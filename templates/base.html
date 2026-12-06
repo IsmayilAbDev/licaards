@@ -279,6 +279,14 @@
                 });
             }
 
+            // Move modals out of animated/positioned content so Bootstrap's
+            // fixed backdrop can never sit above the modal itself.
+            document.querySelectorAll('.modal').forEach(function (modal) {
+                if (modal.parentElement !== document.body) {
+                    document.body.appendChild(modal);
+                }
+            });
+
             document.querySelectorAll('form[data-submit-loading]').forEach(function (form) {
                 form.addEventListener('submit', function () {
                     var button = form.querySelector('button[type="submit"]');

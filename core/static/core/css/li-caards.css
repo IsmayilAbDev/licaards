@@ -113,9 +113,8 @@ body {
         var(--li-bg);
 }
 
-main {
-    animation: li-page-in 0.35s ease both;
-}
+/* No animation on <main>: a transformed/animated ancestor can trap
+   Bootstrap modals below their backdrop. */
 
 h1, h2, h3, h4, h5, h6 {
     font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
@@ -879,6 +878,12 @@ a {
 }
 .dropdown-divider { border-color: var(--li-line); }
 
+.modal {
+    z-index: 2000 !important;
+}
+.modal-backdrop {
+    z-index: 1990 !important;
+}
 .modal-content.glass-card {
     border: 1px solid var(--li-line-strong);
     border-radius: var(--li-radius-lg);
