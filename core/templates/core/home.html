@@ -4,39 +4,21 @@
 
 {% block content %}
 <div class="container my-3">
-    <!-- Hero / Brand header -->
-    <section class="hero">
-        <div class="hero-main">
-            <span class="eyebrow"><span class="dot"></span> Şəxsi kitabxana</span>
-            <h1>Mənim kart dəstlərim</h1>
-            <p>Dəstlərini idarə et, kartlarla məşq et və nəticələrini izlə.</p>
-            <div class="hero-actions">
-                <a href="{% url 'create_set' %}" class="btn btn-gradient-primary px-4 py-2">
-                    <i class="fa-solid fa-plus"></i> Yeni dəst
-                </a>
-                <a href="{% url 'folder_list' %}" class="btn btn-outline-glass px-3 py-2">
-                    <i class="fa-solid fa-folder-closed text-warning"></i> Qovluqlar
-                </a>
-                <a href="{% url 'statistics' %}" class="btn btn-outline-glass px-3 py-2">
-                    <i class="fa-solid fa-chart-line text-info"></i> Statistika
-                </a>
-            </div>
+    <!-- Simple page header -->
+    <div class="li-page-head">
+        <div>
+            <span class="eyebrow">Kitabxana</span>
+            <h1>Dəstlərim</h1>
         </div>
-        <div class="hero-meta" aria-label="Öyrənmə statistikası">
-            <div class="hero-stat">
-                <b>{{ daily.streak }}</b>
-                <span>Ardıcıl günlər</span>
-            </div>
-            <div class="hero-stat">
-                <b>{{ daily.today_cards }}<small class="fs-6 text-muted"> / {{ daily.daily_goal }}</small></b>
-                <span>Bugünkü hədəf</span>
-            </div>
-            <div class="hero-stat">
-                <b>{{ avg_mastery }}%</b>
-                <span>Orta mənimsəmə</span>
-            </div>
+        <div class="li-page-actions">
+            <a href="{% url 'create_set' %}" class="btn btn-gradient-primary">
+                <i class="fa-solid fa-plus me-1"></i> Yeni dəst
+            </a>
+            <button type="button" class="btn btn-outline-glass" data-bs-toggle="modal" data-bs-target="#homeFolderModal">
+                <i class="fa-solid fa-folder-plus me-1"></i> Yeni qovluq
+            </button>
         </div>
-    </section>
+    </div>
 
     <!-- Search & Filter Bar -->
     <div class="glass-card p-3 mb-4 search-band">
@@ -208,4 +190,37 @@
         </div>
     {% endif %}
 </div>
+
+
+<!-- Modal: Create Folder -->
+<div class="modal fade" id="homeFolderModal" tabindex="-1" aria-labelledby="homeFolderModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card p-3">
+            <div class="modal-header border-0 pb-2">
+                <h5 class="modal-title fw-bold" id="homeFolderModalTitle">
+                    <i class="fa-solid fa-folder-plus text-warning me-2"></i> Yeni qovluq yarat
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Bağla"></button>
+            </div>
+            <form method="post" action="{% url 'folder_list' %}">
+                {% csrf_token %}
+                <div class="modal-body py-3">
+                    <div class="mb-3">
+                        <label for="id_home_folder_title" class="form-label">Qovluğun adı *</label>
+                        <input type="text" name="title" id="id_home_folder_title" class="form-control form-control-lg fw-bold" maxlength="200" required placeholder="Məs: Xarici dillər, Kompüter elmləri...">
+                    </div>
+                    <div class="mb-2">
+                        <label for="id_home_folder_description" class="form-label">Təsvir</label>
+                        <textarea name="description" id="id_home_folder_description" class="form-control" rows="3" placeholder="Qovluq haqqında qısa təsvir..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-2">
+                    <button type="button" class="btn btn-outline-glass" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-gradient-primary">Yarat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 {% endblock %}

@@ -698,6 +698,34 @@ a {
     text-transform: uppercase;
 }
 
+/* ---------- Dashboard page header ---------- */
+
+.li-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+.li-page-head .eyebrow { margin-bottom: 0.45rem; }
+.li-page-head h1 {
+    margin: 0;
+    font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.3rem);
+    line-height: 1.05;
+}
+.li-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+@media (max-width: 575.98px) {
+    .li-page-head { align-items: flex-start; flex-direction: column; }
+    .li-page-actions { width: 100%; }
+    .li-page-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
 /* ---------- Search ---------- */
 
 .search-band {
