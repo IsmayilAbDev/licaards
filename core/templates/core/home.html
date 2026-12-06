@@ -202,7 +202,7 @@
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Bağla"></button>
             </div>
-            <form method="post" action="{% url 'folder_list' %}">
+            <form method="post" action="{% url 'folder_list' %}" data-submit-loading>
                 {% csrf_token %}
                 <div class="modal-body py-3">
                     <div class="mb-3">

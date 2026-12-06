@@ -114,7 +114,7 @@ body {
 }
 
 main {
-    animation: li-page-in 0.42s ease both;
+    animation: li-page-in 0.35s ease both;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -1163,8 +1163,8 @@ a {
 .tracking-wider { letter-spacing: 0.11em; }
 
 @keyframes li-page-in {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 /* Light-mode specificity overrides for the legacy theme rules. */
