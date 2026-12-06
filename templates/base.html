@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#090b10">
+    <meta name="theme-color" content="#0A092D">
     <meta name="description" content="LI Caards — flashcards, tests and smart review for building a stronger vocabulary.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='17' fill='%237C6CFF'/%3E%3Cpath d='M20 16v32h19' stroke='white' stroke-width='8' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='48' cy='20' r='6' fill='white'/%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='17' fill='%234255FF'/%3E%3Cpath d='M20 16v32h19' stroke='white' stroke-width='8' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='48' cy='20' r='6' fill='white'/%3E%3C/svg%3E">
     <title>{% block title %}LI Caards — Flashcards &amp; Study{% endblock %}</title>
 
     {% load static %}
@@ -22,6 +22,11 @@
             if (pref !== 'light') pref = 'dark';
             document.documentElement.setAttribute('data-theme', pref);
             document.documentElement.setAttribute('data-bs-theme', pref);
+            try {
+                if (localStorage.getItem('li-sidebar-collapsed') === '1') {
+                    document.documentElement.classList.add('li-sidebar-collapsed');
+                }
+            } catch (e) {}
         })();
     </script>
 
@@ -40,10 +45,13 @@
 
     {% if user.is_authenticated %}
     <div class="li-shell">
-        <aside class="li-sidebar" id="liSidebar" aria-label="Əsas naviqasiya">
-            <a class="li-sidebar-brand" href="{% url 'home' %}" aria-label="LI Caards ana səhifə">
+        <header class="li-topbar">
+            <button type="button" class="li-sidebar-toggle" id="liSidebarToggle" aria-label="Sidebar-ı aç/bağla" aria-controls="liSidebar" aria-expanded="true">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <a class="li-topbar-brand" href="{% url 'home' %}" aria-label="LI Caards ana səhifə">
                 <span class="li-mark" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M7 5.5v13h7.5" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
                         <circle cx="18.2" cy="6.4" r="2.6" fill="currentColor"/>
                     </svg>
@@ -54,96 +62,18 @@
                 </span>
             </a>
 
-            {% with current=request.resolver_match.url_name %}
-            <nav class="li-sidebar-nav">
-                <span class="li-sidebar-label">Workspace</span>
-                <a class="li-side-link {% if current == 'home' or current == 'study' or current == 'test_setup' or current == 'quiz_mode' or current == 'written_mode' or current == 'match_mode' or current == 'create_set' or current == 'edit_set' %}active{% endif %}" href="{% url 'home' %}">
-                    <span class="li-side-icon"><i class="fa-solid fa-layer-group"></i></span>
-                    <span>Ana səhifə</span>
-                </a>
-                <a class="li-side-link {% if current == 'statistics' %}active{% endif %}" href="{% url 'statistics' %}">
-                    <span class="li-side-icon"><i class="fa-solid fa-chart-line"></i></span>
-                    <span>Statistika</span>
-                </a>
-                <a class="li-side-link {% if current == 'folder_list' or current == 'folder_detail' %}active{% endif %}" href="{% url 'folder_list' %}">
-                    <span class="li-side-icon"><i class="fa-solid fa-folder-closed"></i></span>
-                    <span>Qovluqlar</span>
-                </a>
+            <form class="li-topbar-search" action="{% url 'home' %}" method="get" role="search">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" name="q" value="{{ search_query }}" placeholder="Dəst adı, təsvir və ya teq axtar..." aria-label="Dəst axtar" autocomplete="off">
+            </form>
 
-                <span class="li-sidebar-label li-sidebar-label-gap">Hesab</span>
-                <a class="li-side-link {% if current == 'profile' %}active{% endif %}" href="{% url 'profile' %}">
-                    <span class="li-side-icon"><i class="fa-solid fa-user-gear"></i></span>
-                    <span>Profil və ayarlar</span>
-                </a>
-                <a class="li-side-link {% if current == 'password_change' %}active{% endif %}" href="{% url 'password_change' %}">
-                    <span class="li-side-icon"><i class="fa-solid fa-lock"></i></span>
-                    <span>Parolu dəyiş</span>
-                </a>
-            </nav>
-
-            <div class="li-sidebar-bottom">
-                <a class="li-side-cta" href="{% url 'create_set' %}">
-                    <i class="fa-solid fa-plus"></i> Yeni dəst
-                </a>
-                <div class="li-sidebar-user">
-                    {% if li_profile.avatar %}
-                        <img class="li-avatar-img" src="{{ li_profile.avatar.url }}" alt="{{ user.username }}">
-                    {% else %}
-                        <span class="li-avatar" aria-hidden="true">{{ user.username|slice:":2"|upper }}</span>
-                    {% endif %}
-                    <div class="li-sidebar-user-copy">
-                        <strong>{{ user.username }}</strong>
-                        <span>Şəxsi hesab</span>
-                    </div>
-                </div>
-                <div class="li-sidebar-tools">
-                    <button type="button" class="li-icon-btn" data-theme-toggle title="Temanı dəyiş" aria-label="Temanı dəyiş">
-                        <i class="fa-solid fa-sun"></i>
-                    </button>
-                    <a class="li-icon-btn" href="{% url 'profile' %}" title="Profil" aria-label="Profil">
-                        <i class="fa-solid fa-user"></i>
-                    </a>
-                    <a class="li-icon-btn li-icon-danger" href="{% url 'logout' %}" title="Çıxış" aria-label="Çıxış">
-                        <i class="fa-solid fa-right-from-bracket"></i>
-                    </a>
-                </div>
-            </div>
-            {% endwith %}
-        </aside>
-        <div class="li-sidebar-backdrop" id="liSidebarBackdrop"></div>
-        <div class="li-shell-main">
-    {% else %}
-    <div class="li-public-shell">
-    {% endif %}
-
-        {% if user.is_authenticated %}
-        <header class="li-topbar">
-            <button type="button" class="li-sidebar-toggle" id="liSidebarToggle" aria-label="Menyunu aç" aria-controls="liSidebar" aria-expanded="false">
-                <i class="fa-solid fa-bars"></i>
-            </button>
-            {% with current=request.resolver_match.url_name %}
-            <div class="li-topbar-context">
-                <span class="li-topbar-kicker">LI Caards</span>
-                <strong>
-                    {% if current == 'statistics' %}Statistika
-                    {% elif current == 'folder_list' or current == 'folder_detail' %}Qovluqlar
-                    {% elif current == 'profile' or current == 'password_change' %}Hesab
-                    {% elif current == 'create_set' or current == 'edit_set' %}Dəst redaktoru
-                    {% elif current == 'study' %}Flashcard
-                    {% elif current == 'test_setup' or current == 'quiz_mode' %}Test rejimi
-                    {% elif current == 'written_mode' %}Yazılı test
-                    {% elif current == 'match_mode' %}Uyğunlaşdırma
-                    {% else %}Workspace{% endif %}
-                </strong>
-            </div>
-            {% endwith %}
             <div class="li-topbar-actions">
-                <a class="btn btn-gradient-primary btn-sm li-topbar-create" href="{% url 'create_set' %}">
-                    <i class="fa-solid fa-plus me-1"></i> Yeni dəst
+                <a class="li-topbar-plus" href="{% url 'create_set' %}" title="Yeni dəst" aria-label="Yeni dəst">
+                    <i class="fa-solid fa-plus"></i>
                 </a>
-                <button type="button" class="btn btn-outline-glass btn-sm li-theme-toggle" data-theme-toggle title="Temanı dəyiş" aria-label="Temanı dəyiş">
-                    <i class="fa-solid fa-sun"></i>
-                </button>
+                <a class="li-topbar-settings" href="{% url 'profile' %}" title="Ayarlar" aria-label="Ayarlar">
+                    <i class="fa-solid fa-gear"></i>
+                </a>
                 <div class="dropdown">
                     <a class="li-topbar-user dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Hesab menyusu">
                         {% if li_profile.avatar %}
@@ -155,6 +85,7 @@
                     <ul class="dropdown-menu dropdown-menu-end shadow mt-2">
                         <li><a class="dropdown-item" href="{% url 'home' %}"><i class="fa-solid fa-layer-group me-2"></i> Dəstlərim</a></li>
                         <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="fa-solid fa-user-gear me-2"></i> Profil və ayarlar</a></li>
+                        <li><a class="dropdown-item" href="{% url 'password_change' %}"><i class="fa-solid fa-lock me-2"></i> Parolu dəyiş</a></li>
                         <li><a class="dropdown-item" href="{% url 'statistics' %}"><i class="fa-solid fa-chart-line me-2"></i> Statistika</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item text-danger" href="{% url 'logout' %}"><i class="fa-solid fa-right-from-bracket me-2"></i> Çıxış</a></li>
@@ -162,7 +93,59 @@
                 </div>
             </div>
         </header>
-        {% else %}
+
+        <aside class="li-sidebar" id="liSidebar" aria-label="Əsas naviqasiya">
+            {% with current=request.resolver_match.url_name %}
+            <nav class="li-sidebar-nav">
+                <span class="li-sidebar-label">Workspace</span>
+                <a class="li-side-link {% if current == 'home' or current == 'study' or current == 'test_setup' or current == 'quiz_mode' or current == 'written_mode' or current == 'match_mode' or current == 'create_set' or current == 'edit_set' %}active{% endif %}" href="{% url 'home' %}" title="Ana səhifə">
+                    <span class="li-side-icon"><i class="fa-solid fa-layer-group"></i></span>
+                    <span>Ana səhifə</span>
+                </a>
+                <a class="li-side-link {% if current == 'statistics' %}active{% endif %}" href="{% url 'statistics' %}" title="Statistika">
+                    <span class="li-side-icon"><i class="fa-solid fa-chart-line"></i></span>
+                    <span>Statistika</span>
+                </a>
+                <a class="li-side-link {% if current == 'folder_list' or current == 'folder_detail' %}active{% endif %}" href="{% url 'folder_list' %}" title="Qovluqlar">
+                    <span class="li-side-icon"><i class="fa-solid fa-folder-closed"></i></span>
+                    <span>Qovluqlar</span>
+                </a>
+
+                <span class="li-sidebar-label li-sidebar-label-gap">Hesab</span>
+                <a class="li-side-link {% if current == 'profile' %}active{% endif %}" href="{% url 'profile' %}" title="Profil və ayarlar">
+                    <span class="li-side-icon"><i class="fa-solid fa-user-gear"></i></span>
+                    <span>Profil və ayarlar</span>
+                </a>
+                <a class="li-side-link {% if current == 'password_change' %}active{% endif %}" href="{% url 'password_change' %}" title="Parolu dəyiş">
+                    <span class="li-side-icon"><i class="fa-solid fa-lock"></i></span>
+                    <span>Parolu dəyiş</span>
+                </a>
+            </nav>
+
+            <div class="li-sidebar-bottom">
+                <div class="li-sidebar-divider"></div>
+                <div class="li-sidebar-user">
+                    {% if li_profile.avatar %}
+                        <img class="li-avatar-img" src="{{ li_profile.avatar.url }}" alt="{{ user.username }}">
+                    {% else %}
+                        <span class="li-avatar" aria-hidden="true">{{ user.username|slice:":2"|upper }}</span>
+                    {% endif %}
+                    <div class="li-sidebar-user-copy">
+                        <strong>{{ user.username }}</strong>
+                        <span>Şəxsi hesab</span>
+                    </div>
+                    <button type="button" class="li-icon-btn li-sidebar-theme" data-theme-toggle title="Temanı dəyiş" aria-label="Temanı dəyiş">
+                        <i class="fa-solid fa-sun"></i>
+                    </button>
+                </div>
+            </div>
+            {% endwith %}
+        </aside>
+        <div class="li-sidebar-backdrop" id="liSidebarBackdrop"></div>
+
+        <div class="li-shell-main">
+    {% else %}
+    <div class="li-public-shell">
         <header class="li-nav li-nav-public">
             <nav class="navbar navbar-expand-lg">
                 <div class="container">
@@ -188,7 +171,7 @@
                 </div>
             </nav>
         </header>
-        {% endif %}
+    {% endif %}
 
         <main id="main-content" class="{% if user.is_authenticated %}li-content{% else %}py-4{% endif %}">
             {% block content %}{% endblock %}
@@ -254,19 +237,29 @@
             var sidebar = document.getElementById('liSidebar');
             var backdrop = document.getElementById('liSidebarBackdrop');
             var toggle = document.getElementById('liSidebarToggle');
+            var isMobile = function () { return window.innerWidth < 768; };
+
             function closeSidebar() {
                 if (!sidebar) return;
                 sidebar.classList.remove('is-open');
                 if (backdrop) backdrop.classList.remove('is-open');
-                if (toggle) toggle.setAttribute('aria-expanded', 'false');
                 document.body.classList.remove('li-sidebar-open');
+            }
+            function setExpandedState(expanded) {
+                if (toggle) toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
             }
             if (toggle && sidebar) {
                 toggle.addEventListener('click', function () {
-                    var open = sidebar.classList.toggle('is-open');
-                    if (backdrop) backdrop.classList.toggle('is-open', open);
-                    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                    document.body.classList.toggle('li-sidebar-open', open);
+                    if (isMobile()) {
+                        var open = sidebar.classList.toggle('is-open');
+                        if (backdrop) backdrop.classList.toggle('is-open', open);
+                        document.body.classList.toggle('li-sidebar-open', open);
+                        setExpandedState(open);
+                    } else {
+                        var collapsed = document.documentElement.classList.toggle('li-sidebar-collapsed');
+                        try { localStorage.setItem('li-sidebar-collapsed', collapsed ? '1' : '0'); } catch (e) {}
+                        setExpandedState(!collapsed);
+                    }
                 });
             }
             if (backdrop) backdrop.addEventListener('click', closeSidebar);
@@ -275,12 +268,19 @@
             });
             if (sidebar) {
                 sidebar.querySelectorAll('a[href]').forEach(function (link) {
-                    link.addEventListener('click', closeSidebar);
+                    link.addEventListener('click', function () {
+                        if (isMobile()) closeSidebar();
+                    });
                 });
             }
+            window.addEventListener('resize', function () {
+                if (!isMobile()) closeSidebar();
+                setExpandedState(!document.documentElement.classList.contains('li-sidebar-collapsed'));
+            });
+            setExpandedState(!document.documentElement.classList.contains('li-sidebar-collapsed'));
 
-            // Move modals out of animated/positioned content so Bootstrap's
-            // fixed backdrop can never sit above the modal itself.
+            // Move modals out of the page shell so Bootstrap's backdrop can never
+            // cover the modal itself.
             document.querySelectorAll('.modal').forEach(function (modal) {
                 if (modal.parentElement !== document.body) {
                     document.body.appendChild(modal);

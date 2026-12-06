@@ -20,49 +20,22 @@
         </div>
     </div>
 
-    <!-- Search & Filter Bar -->
-    <div class="glass-card p-3 mb-4 search-band">
-        <form method="get" action="{% url 'home' %}" class="row g-2 align-items-center">
-            <div class="col-12 col-md">
-                <div class="input-group">
-                    <span class="input-group-text bg-transparent border-0 text-muted ps-3">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                    </span>
-                    <input type="text" name="q" value="{{ search_query }}" class="form-control border-0 ps-0" placeholder="Dəst adı, təsvir və ya teq axtar..." aria-label="Dəst axtar">
-                    {% if selected_tag %}
-                        <input type="hidden" name="tag" value="{{ selected_tag }}">
-                    {% endif %}
-                </div>
-            </div>
-            <div class="col-auto">
-                <button type="submit" class="btn btn-gradient-primary py-2 px-4">Axtar</button>
-            </div>
-            {% if search_query or selected_tag %}
-                <div class="col-auto">
-                    <a href="{% url 'home' %}" class="btn btn-outline-glass py-2 px-3 text-muted" title="Sıfırla" aria-label="Filtrləri sıfırla">
-                        <i class="fa-solid fa-xmark"></i>
-                    </a>
-                </div>
-            {% endif %}
-        </form>
-
-        <!-- Tag Chips -->
-        {% if all_tags %}
-            <div class="d-flex flex-wrap align-items-center gap-2 tag-row">
-                <span class="text-muted small fw-semibold me-1"><i class="fa-solid fa-tags text-indigo"></i> Teqlər:</span>
-                <a href="{% url 'home' %}{% if search_query %}?q={{ search_query }}{% endif %}"
-                   class="badge text-decoration-none {% if not selected_tag %}bg-primary text-white{% else %}bg-dark text-muted border border-secondary{% endif %} px-3 py-2 rounded-pill">
-                    Bütün teqlər
+    {% if all_tags %}
+        <!-- Compact tag filters (global search lives in the top bar) -->
+        <div class="tag-row li-tag-strip mb-4">
+            <span class="text-muted small fw-semibold me-1"><i class="fa-solid fa-tags text-accent"></i> Teqlər:</span>
+            <a href="{% url 'home' %}{% if search_query %}?q={{ search_query }}{% endif %}"
+               class="badge text-decoration-none {% if not selected_tag %}bg-primary text-white{% else %}bg-dark text-muted border border-secondary{% endif %} px-3 py-2 rounded-pill">
+                Bütün teqlər
+            </a>
+            {% for tag in all_tags %}
+                <a href="{% url 'home' %}?tag={{ tag.name }}{% if search_query %}&q={{ search_query }}{% endif %}"
+                   class="badge text-decoration-none {% if selected_tag == tag.name %}bg-primary text-white border border-primary{% else %}bg-dark text-muted border border-secondary border-opacity-50{% endif %} px-3 py-2 rounded-pill">
+                    #{{ tag.name }}
                 </a>
-                {% for tag in all_tags %}
-                    <a href="{% url 'home' %}?tag={{ tag.name }}{% if search_query %}&q={{ search_query }}{% endif %}"
-                       class="badge text-decoration-none {% if selected_tag == tag.name %}bg-indigo-600 text-white border border-indigo{% else %}bg-dark text-light border border-secondary border-opacity-50{% endif %} px-3 py-2 rounded-pill">
-                        #{{ tag.name }}
-                    </a>
-                {% endfor %}
-            </div>
-        {% endif %}
-    </div>
+            {% endfor %}
+        </div>
+    {% endif %}
 
     <!-- Sets Grid -->
     {% if sets %}
