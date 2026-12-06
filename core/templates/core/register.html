@@ -1,16 +1,30 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Qeydiyyat · LI{% endblock %}
+{% block title %}Qeydiyyat · LI Caards{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="auth-wrap">
         <aside class="auth-aside">
             <div>
-                <span class="eyebrow"><span class="dot"></span> LI · Learn Intelligence</span>
+                <div class="auth-aside-brand">
+                    <span class="li-mark" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M7 5.5v13h7.5" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="18.2" cy="6.4" r="2.6" fill="currentColor"/>
+                        </svg>
+                    </span>
+                    LI Caards
+                </div>
+                <span class="eyebrow"><span class="dot"></span> Yeni öyrənmə sahəsi</span>
                 <h2>Öyrənməyə başla.</h2>
-                <p>İlk dəstini yarat və məşqə başla.</p>
+                <p>İlk dəstini yarat, məşq et və tərəqqini izlə — hər şey bir workspace-də.</p>
+                <ul class="auth-benefits">
+                    <li><i class="fa-solid fa-bolt"></i> Sürətli flashcard yaratma və redaktə</li>
+                    <li><i class="fa-solid fa-layer-group"></i> Qovluqlar və teqlərlə səliqəli kitabxana</li>
+                    <li><i class="fa-solid fa-arrow-trend-up"></i> Mənimsəmə əsaslı təkrar</li>
+                </ul>
             </div>
         </aside>
 

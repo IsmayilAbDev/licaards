@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Profil və ayarlar · LI{% endblock %}
+{% block title %}Profil və ayarlar · LI Caards{% endblock %}
 
 {% block content %}
 <div class="container my-3">
@@ -32,7 +32,7 @@
                 {% endif %}
             </div>
             <h2>{{ user.username }}</h2>
-            <div class="muted">{{ profile.bio|default:"LI istifadəçisi" }}</div>
+            <div class="muted">{{ profile.bio|default:"LI Caards istifadəçisi" }}</div>
 
             <div class="profile-stats">
                 <div><b>{{ daily.streak }}</b><span>Seriya</span></div>

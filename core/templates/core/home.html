@@ -1,16 +1,17 @@
 {% extends 'base.html' %}
 
-{% block title %}Dəstlərim · LI{% endblock %}
+{% block title %}Dəstlərim · LI Caards{% endblock %}
 
 {% block content %}
 <div class="container my-3">
     <!-- Hero / Brand header -->
     <section class="hero">
         <div class="hero-main">
+            <span class="eyebrow"><span class="dot"></span> Şəxsi kitabxana</span>
             <h1>Mənim kart dəstlərim</h1>
             <p>Dəstlərini idarə et, kartlarla məşq et və nəticələrini izlə.</p>
             <div class="hero-actions">
-                <a href="{% url 'create_set' %}" class="btn btn-gradient-success px-4 py-2">
+                <a href="{% url 'create_set' %}" class="btn btn-gradient-primary px-4 py-2">
                     <i class="fa-solid fa-plus"></i> Yeni dəst
                 </a>
                 <a href="{% url 'folder_list' %}" class="btn btn-outline-glass px-3 py-2">

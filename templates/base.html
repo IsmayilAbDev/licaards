@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#08090c">
-    <meta name="description" content="LI — sözləri kartlar, testlər və oyunlarla əzbərləmək üçün müasir öyrənmə platforması.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236C6CF5'/%3E%3Cpath d='M20 16v32h19' stroke='white' stroke-width='8' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='48' cy='20' r='6' fill='white'/%3E%3C/svg%3E">
-    <title>{% block title %}LI — Söz və Kart Əzbərləmə Platforması{% endblock %}</title>
+    <meta name="theme-color" content="#090b10">
+    <meta name="description" content="LI Caards — flashcards, tests and smart review for building a stronger vocabulary.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='17' fill='%237C6CFF'/%3E%3Cpath d='M20 16v32h19' stroke='white' stroke-width='8' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='48' cy='20' r='6' fill='white'/%3E%3C/svg%3E">
+    <title>{% block title %}LI Caards — Flashcards &amp; Study{% endblock %}</title>
 
     {% load static %}
 
@@ -34,16 +34,18 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-    <!-- LI Design System -->
+    <!-- LI Caards Design System -->
     <link rel="stylesheet" href="{% static 'core/css/li.css' %}">
+    <link rel="stylesheet" href="{% static 'core/css/li-caards.css' %}">
 
     {% block extra_head %}{% endblock %}
 </head>
 <body>
+    <a class="skip-link" href="#main-content">Məzmuna keç</a>
     <header class="li-nav">
         <nav class="navbar navbar-expand-lg">
             <div class="container">
-                <a class="navbar-brand li-brand" href="{% url 'home' %}" aria-label="LI ana səhifə">
+                <a class="navbar-brand li-brand" href="{% url 'home' %}" aria-label="LI Caards ana səhifə">
                     <span class="li-mark" aria-hidden="true">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                             <path d="M7 5.5v13h7.5" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
@@ -51,8 +53,8 @@
                         </svg>
                     </span>
                     <span class="li-brand-text">
-                        <span class="li-brand-word">LI</span>
-                        <span class="li-brand-sub">Learn Intelligence</span>
+                        <span class="li-brand-word">LI <em>Caards</em></span>
+                        <span class="li-brand-sub">Flashcard studio</span>
                     </span>
                 </a>
 
@@ -64,22 +66,27 @@
                     <ul class="navbar-nav ms-auto align-items-center gap-2 mt-3 mt-lg-0">
                         {% if user.is_authenticated %}
                             <li class="nav-item">
-                                <a class="nav-link d-flex align-items-center gap-2" href="{% url 'folder_list' %}">
-                                    <i class="fa-solid fa-folder-closed text-warning"></i> Qovluqlar
+                                <a class="nav-link d-flex align-items-center gap-2 {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'home' %}">
+                                    <i class="fa-solid fa-layer-group"></i> Dəstlər
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link d-flex align-items-center gap-2 {% if request.resolver_match.url_name == 'folder_list' or request.resolver_match.url_name == 'folder_detail' %}active{% endif %}" href="{% url 'folder_list' %}">
+                                    <i class="fa-solid fa-folder-closed"></i> Qovluqlar
                                 </a>
                             </li>
                             <li class="nav-item d-none d-lg-block">
-                                <a class="nav-link d-flex align-items-center gap-2" href="{% url 'statistics' %}">
-                                    <i class="fa-solid fa-chart-line text-info"></i> Statistika
+                                <a class="nav-link d-flex align-items-center gap-2 {% if request.resolver_match.url_name == 'statistics' %}active{% endif %}" href="{% url 'statistics' %}">
+                                    <i class="fa-solid fa-chart-line"></i> Statistika
                                 </a>
                             </li>
                             <li class="nav-item">
-                                <a class="btn btn-gradient-success btn-sm px-3" href="{% url 'create_set' %}">
-                                    <i class="fa-solid fa-plus"></i> Yeni dəst
+                                <a class="btn btn-gradient-primary btn-sm px-3" href="{% url 'create_set' %}">
+                                    <i class="fa-solid fa-plus me-1"></i> Yeni dəst
                                 </a>
                             </li>
                             <li class="nav-item">
-                                <button type="button" class="btn btn-outline-glass btn-sm li-theme-toggle px-2" data-theme-toggle title="Temani dəyiş" aria-label="Temani dəyiş">
+                                <button type="button" class="btn btn-outline-glass btn-sm li-theme-toggle" data-theme-toggle title="Temanı dəyiş" aria-label="Temanı dəyiş">
                                     <i class="fa-solid fa-sun"></i><span class="d-lg-none ms-2">Tema</span>
                                 </button>
                             </li>
@@ -94,8 +101,8 @@
                                 </a>
                                 <ul class="dropdown-menu dropdown-menu-end shadow mt-2">
                                     <li><a class="dropdown-item" href="{% url 'home' %}"><i class="fa-solid fa-layer-group me-2"></i> Dəstlərim</a></li>
-                                    <li><a class="dropdown-item" href="{% url 'folder_list' %}"><i class="fa-solid fa-folder me-2 text-warning"></i> Qovluqlarım</a></li>
-                                    <li><a class="dropdown-item" href="{% url 'statistics' %}"><i class="fa-solid fa-chart-line me-2 text-info"></i> Statistika</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'folder_list' %}"><i class="fa-solid fa-folder me-2"></i> Qovluqlarım</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'statistics' %}"><i class="fa-solid fa-chart-line me-2"></i> Statistika</a></li>
                                     <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="fa-solid fa-user-gear me-2"></i> Profil və ayarlar</a></li>
                                     <li><a class="dropdown-item" href="{% url 'password_change' %}"><i class="fa-solid fa-lock me-2"></i> Parolu dəyiş</a></li>
                                     <li><hr class="dropdown-divider"></li>
@@ -104,7 +111,7 @@
                             </li>
                         {% else %}
                             <li class="nav-item">
-                                <button type="button" class="btn btn-outline-glass btn-sm li-theme-toggle px-2" data-theme-toggle title="Temani dəyiş" aria-label="Temani dəyiş">
+                                <button type="button" class="btn btn-outline-glass btn-sm li-theme-toggle" data-theme-toggle title="Temanı dəyiş" aria-label="Temanı dəyiş">
                                     <i class="fa-solid fa-sun"></i><span class="d-lg-none ms-2">Tema</span>
                                 </button>
                             </li>
@@ -121,37 +128,9 @@
         </nav>
     </header>
 
-    <main class="py-4">
+    <main class="py-4" id="main-content">
         {% block content %}{% endblock %}
     </main>
-
-    <footer class="li-footer">
-        <div class="container">
-            <div class="li-footer-inner">
-                <div class="li-footer-brand">
-                    <span class="li-mark" aria-hidden="true">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M7 5.5v13h7.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-                            <circle cx="18.2" cy="6.4" r="2.6" fill="currentColor"/>
-                        </svg>
-                    </span>
-                    <span>&copy; 2026 LI &middot; Learn Intelligence</span>
-                </div>
-                <div class="li-footer-links">
-                    <a href="{% url 'home' %}">Dəstlər</a>
-                    {% if user.is_authenticated %}
-                        <a href="{% url 'folder_list' %}">Qovluqlar</a>
-                        <a href="{% url 'statistics' %}">Statistika</a>
-                        <a href="{% url 'profile' %}">Profil</a>
-                        <a href="{% url 'create_set' %}">Yeni dəst</a>
-                    {% else %}
-                        <a href="{% url 'login' %}">Giriş</a>
-                        <a href="{% url 'register' %}">Qeydiyyat</a>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>

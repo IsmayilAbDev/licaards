@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ title }} · LI{% endblock %}
+{% block title %}{{ title }} · LI Caards{% endblock %}
 
 {% block content %}
 <div class="container my-3" style="max-width: 950px;">
@@ -18,7 +18,7 @@
 
         <!-- Set Header Card -->
         <div class="glass-card p-4 mb-4">
-            <h4 class="fw-bold text-white mb-3"><i class="fa-solid fa-heading text-indigo me-2" style="color: #818cf8;"></i> Dəst Məlumatları</h4>
+            <h4 class="fw-bold text-white mb-3"><i class="fa-solid fa-heading text-accent me-2"></i> Dəst Məlumatları</h4>
             <div class="mb-3">
                 <label for="{{ form.title.id_for_label }}" class="form-label">Dəstin adı *</label>
                 {{ form.title }}
@@ -87,7 +87,7 @@
 
         <!-- Cards Formset -->
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h4 class="fw-bold text-white mb-0"><i class="fa-solid fa-cards text-indigo me-2" style="color: #a855f7;"></i> Kartlar</h4>
+            <h4 class="fw-bold text-white mb-0"><i class="fa-solid fa-cards text-accent me-2"></i> Kartlar</h4>
             <span class="badge badge-mode" id="card-counter">Kart sayı: {{ formset.initial_forms|length }}</span>
         </div>
 

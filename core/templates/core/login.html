@@ -1,16 +1,30 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Giriş · LI{% endblock %}
+{% block title %}Giriş · LI Caards{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="auth-wrap">
         <aside class="auth-aside">
             <div>
-                <span class="eyebrow"><span class="dot"></span> LI · Learn Intelligence</span>
+                <div class="auth-aside-brand">
+                    <span class="li-mark" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M7 5.5v13h7.5" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="18.2" cy="6.4" r="2.6" fill="currentColor"/>
+                        </svg>
+                    </span>
+                    LI Caards
+                </div>
+                <span class="eyebrow"><span class="dot"></span> Şəxsi öyrənmə sahəsi</span>
                 <h2>Öyrənməyə davam et.</h2>
-                <p>Kartlar, testlər və statistikaya bir yerdən çıxış.</p>
+                <p>Kartlar, testlər və gündəlik tərəqqin bir yerdə — diqqətinizi yayındırmadan.</p>
+                <ul class="auth-benefits">
+                    <li><i class="fa-solid fa-clone"></i> Flashcard, test və yazılı məşqlər</li>
+                    <li><i class="fa-solid fa-chart-simple"></i> Mənimsəmə və gündəlik tərəqqi</li>
+                    <li><i class="fa-solid fa-folder-tree"></i> Qovluqlar və ulduzlu sözlər</li>
+                </ul>
             </div>
         </aside>
 

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ set.title }} - Flashcards · LI{% endblock %}
+{% block title %}{{ set.title }} - Flashcards · LI Caards{% endblock %}
 
 {% block extra_css %}
 {% endblock %}
@@ -83,7 +83,7 @@
         <div class="mb-4" id="progress-block">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="text-muted small">Tərəqqi</span>
-                <span id="card-counter-text" class="fw-bold text-indigo" style="color: #a5b4fc;">1 / {{ cards|length }}</span>
+                <span id="card-counter-text" class="fw-bold text-accent">1 / {{ cards|length }}</span>
             </div>
             <div class="progress-bar-custom">
                 <div id="progress-fill" class="progress-bar-fill" style="width: 0%;"></div>
@@ -116,7 +116,7 @@
                         <i class="fa-solid fa-volume-high fs-6"></i>
                     </button>
                     <span class="hint-chip"><i class="fa-solid fa-arrows-rotate me-1"></i> Çevirmək üçün klikləyin</span>
-                    <span class="text-uppercase text-indigo small fw-bold mb-2 tracking-wider" style="color: #a5b4fc;">Tərif / Məna</span>
+                    <span class="text-uppercase text-accent small fw-bold mb-2 tracking-wider">Tərif / Məna</span>
                     <img id="back-image" class="card-image d-none" alt="">
                     <div class="card-def-text rich-content" id="back-text">...</div>
                     <button type="button" class="quick-edit-btn" id="quick-edit-back-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">

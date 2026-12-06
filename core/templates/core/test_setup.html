@@ -1,6 +1,6 @@
-{% extends 'base.html' %}
+﻿{% extends 'base.html' %}
 
-{% block title %}{{ set.title }} - Test Ayarları · LI{% endblock %}
+{% block title %}{{ set.title }} - Test Ayarları · LI Caards{% endblock %}
 
 {% block extra_css %}
 {% endblock %}
@@ -37,7 +37,7 @@
         <div class="glass-card p-4 p-md-5 mb-4">
             <!-- 1. Test Mode -->
             <h5 class="fw-bold text-white mb-3">
-                <span class="badge me-2" style="background:#6366f1;">1</span> Test Rejimi
+                <span class="badge step-badge me-2">1</span> Test Rejimi
             </h5>
             <div class="row g-3 mb-3">
                 <div class="col-12 col-md-6">
@@ -107,7 +107,7 @@
 
             <!-- 2. Question Order -->
             <h5 class="fw-bold text-white mb-3">
-                <span class="badge me-2" style="background:#6366f1;">2</span> Sual Sırası
+                <span class="badge step-badge me-2">2</span> Sual Sırası
             </h5>
             <div class="row g-3 mb-4">
                 <div class="col-12 col-md-6">
@@ -142,7 +142,7 @@
 
             <!-- 3. Direction -->
             <h5 class="fw-bold text-white mb-3">
-                <span class="badge me-2" style="background:#6366f1;">3</span> İstiqamət
+                <span class="badge step-badge me-2">3</span> İstiqamət
             </h5>
             <div class="row g-3 mb-3">
                 <div class="col-12 col-md-6">
@@ -177,7 +177,7 @@
             <!-- 4. Word Filter -->
             
             <h5 class="fw-bold text-white mb-3">
-                <span class="badge me-2" style="background:#6366f1;">4</span> Söz Filtri
+                <span class="badge step-badge me-2">4</span> Söz Filtri
                 <span class="badge-mode ms-2"><i class="fa-solid fa-star me-1"></i>{{ starred_count }} ulduzlu söz</span>
             </h5>
             <div class="row g-3 mb-3">
@@ -221,12 +221,12 @@
             <!-- 4. Custom Question Range -->
             <div class="mb-4">
                 <h5 class="fw-bold text-white mb-3">
-                    <span class="badge me-2" style="background:#6366f1;">5</span> Sual Aralığı
+                    <span class="badge step-badge me-2">5</span> Sual Aralığı
                     <span class="badge-mode ms-2">istəyə bağlı</span>
                 </h5>
 
                 <div class="input-group mb-2">
-                    <span class="input-group-text" style="background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.15);border-right:none;border-top-left-radius:0.75rem;border-bottom-left-radius:0.75rem;color:#94a3b8;">
+                    <span class="input-group-text li-input-addon">
                         <i class="fa-solid fa-filter"></i>
                     </span>
                     <input type="text" id="range-input" class="form-control" inputmode="numeric"
