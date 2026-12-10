@@ -1628,3 +1628,17 @@ a {
     will-change: transform, opacity;
     touch-action: pan-y;
 }
+
+/* Desktop drag-to-swipe */
+body.is-swiping-card {
+    user-select: none;
+    cursor: grabbing;
+}
+body.is-swiping-card * {
+    cursor: grabbing !important;
+}
+@media (min-width: 768px) {
+    .flashcard-scene {
+        cursor: grab;
+    }
+}

@@ -673,6 +673,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Flip Card Click & Button
     flashcard.addEventListener('click', function(e) {
+        if (flashcard.dataset.suppressClick) return;
         if (e.target.closest('.audio-btn')) return;
         if (e.target.closest('.star-btn')) return;
         if (e.target.closest('.quick-edit-btn')) return;
@@ -1034,6 +1035,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let swipeActive = false;
         let swipeHorizontal = false;
         let swipeAnimating = false;
+        let lastTouchTime = 0;
 
         function clearSwipeStyles(animate) {
             flashcardScene.style.transition = animate
@@ -1071,6 +1073,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         flashcardScene.addEventListener('touchstart', function (event) {
+            lastTouchTime = Date.now();
             if (event.touches.length !== 1 || swipeAnimating) return;
             if (event.target.closest('button, a, input, textarea, select')) return;
             if (quickEditModalEl && quickEditModalEl.classList.contains('show')) return;
@@ -1132,6 +1135,65 @@ document.addEventListener('DOMContentLoaded', function() {
             swipeActive = false;
             clearSwipeStyles(true);
         }, { passive: true });
+
+        // Kompüter: siçanla tutub sağa/sola dartmaq.
+        let mouseDragging = false;
+        let mouseHorizontal = false;
+        let mouseStartX = 0;
+        let mouseStartY = 0;
+
+        flashcardScene.addEventListener('mousedown', function (event) {
+            if (event.button !== 0) return;
+            if (Date.now() - lastTouchTime < 800) return;
+            if (swipeAnimating) return;
+            if (event.target.closest('button, a, input, textarea, select')) return;
+            if (quickEditModalEl && quickEditModalEl.classList.contains('show')) return;
+            mouseStartX = event.clientX;
+            mouseStartY = event.clientY;
+            mouseDragging = true;
+            mouseHorizontal = false;
+        });
+
+        window.addEventListener('mousemove', function (event) {
+            if (!mouseDragging) return;
+            const deltaX = event.clientX - mouseStartX;
+            const deltaY = event.clientY - mouseStartY;
+
+            if (!mouseHorizontal) {
+                if (Math.abs(deltaX) < 8) return;
+                if (Math.abs(deltaX) <= Math.abs(deltaY)) return;
+                mouseHorizontal = true;
+                document.body.classList.add('is-swiping-card');
+            }
+
+            event.preventDefault();
+            const offset = Math.max(-170, Math.min(170, deltaX));
+            flashcardScene.style.transition = 'none';
+            flashcardScene.style.transform = 'translateX(' + offset + 'px) rotateZ(' + (offset * 0.012) + 'deg)';
+            flashcardScene.style.opacity = String(Math.max(0.65, 1 - Math.abs(offset) / 520));
+        }, { passive: false });
+
+        window.addEventListener('mouseup', function (event) {
+            if (!mouseDragging) return;
+            mouseDragging = false;
+            document.body.classList.remove('is-swiping-card');
+            if (!mouseHorizontal) {
+                clearSwipeStyles(true);
+                return;
+            }
+
+            const deltaX = event.clientX - mouseStartX;
+            flashcard.dataset.suppressClick = '1';
+            setTimeout(function () { delete flashcard.dataset.suppressClick; }, 0);
+
+            if (deltaX < -55) {
+                animateCardChange(-1, function () { nextBtn.click(); });
+            } else if (deltaX > 55 && currentIndex > 0) {
+                animateCardChange(1, function () { prevBtn.click(); });
+            } else {
+                clearSwipeStyles(true);
+            }
+        });
     }
 
     // Keyboard navigation
