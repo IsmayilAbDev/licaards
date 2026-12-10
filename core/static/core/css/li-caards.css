@@ -1593,3 +1593,32 @@ a {
         font-size: 0.78rem;
     }
 }
+
+/* Folder study ordering */
+.folder-sortable {
+    cursor: grab;
+}
+.folder-sortable.is-dragging {
+    opacity: 0.45;
+    border-color: var(--li-accent) !important;
+}
+.folder-drag-handle {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.9rem;
+    color: var(--li-muted);
+    font-size: 1.05rem;
+    cursor: grab;
+}
+.folder-sortable:active .folder-drag-handle {
+    cursor: grabbing;
+}
+.folder-drag-handle:hover {
+    color: var(--li-accent-strong);
+}
+@media (max-width: 575.98px) {
+    .folder-drag-handle {
+        top: 0.55rem;
+        right: 0.7rem;
+    }
+}

@@ -1,6 +1,6 @@
 ﻿{% extends 'base.html' %}
 
-{% block title %}{{ set.title }} - Test Rejimi · LI Caards{% endblock %}
+{% block title %}{{ scope_title|default:set.title }} - Test Rejimi · LI Caards{% endblock %}
 
 {% block extra_css %}
 {% endblock %}
@@ -10,10 +10,10 @@
     <!-- Top Header -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
-            <a href="{% url 'test_setup' set.id %}{% if setup_query %}?{{ setup_query }}{% endif %}" class="btn btn-outline-glass btn-sm mb-2">
+            <a href="{{ setup_url }}{% if setup_query %}?{{ setup_query }}{% endif %}" class="btn btn-outline-glass btn-sm mb-2">
                 <i class="fa-solid fa-arrow-left me-1"></i> Ayarlara Qayıt
             </a>
-            <h1 class="fw-bold mb-0 text-white"><i class="fa-solid fa-square-check text-info me-2"></i> {{ set.title }}</h1>
+            <h1 class="fw-bold mb-0 text-white"><i class="fa-solid fa-square-check text-info me-2"></i> {{ scope_title|default:set.title }}</h1>
             <span class="badge-mode mt-2 d-inline-block">
                 <i class="fa-solid fa-list-check me-1"></i>
                 {% if mode == 'tf' %}Düzgün / Səhv{% elif mode == 'mixed' %}Qarışıq Test{% else %}Çoxseçimli Test{% endif %}
@@ -152,7 +152,7 @@
             <button type="button" id="restart-quiz-btn" class="btn btn-outline-glass px-4">
                 <i class="fa-solid fa-arrows-rotate me-2"></i> Testi Yenidən Başlat
             </button>
-            <a href="{% url 'test_setup' set.id %}{% if setup_query %}?{{ setup_query }}{% endif %}" class="btn btn-outline-glass px-4">
+            <a href="{{ setup_url }}{% if setup_query %}?{{ setup_query }}{% endif %}" class="btn btn-outline-glass px-4">
                 <i class="fa-solid fa-sliders me-2"></i> Ayarlar
             </a>
         </div>

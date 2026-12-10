@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Set, Folder, Tag
+from .models import Set, Folder, Tag, Card
 
 
 class FolderTagManagementTests(TestCase):
@@ -13,6 +13,12 @@ class FolderTagManagementTests(TestCase):
         self.set_a1 = Set.objects.create(user=self.user, title='A1', language='en')
         self.set_a2 = Set.objects.create(user=self.user, title='A1-2', language='en')
         self.folder.sets.add(self.set_a1, self.set_a2)
+        self.card_a1 = Card.objects.create(
+            set=self.set_a1, term='apple', definition='alma', position=0
+        )
+        self.card_a2 = Card.objects.create(
+            set=self.set_a2, term='book', definition='kitab', position=0
+        )
 
     def test_create_tag_assigns_it_to_selected_modules(self):
         response = self.client.post(
@@ -108,3 +114,50 @@ class FolderTagManagementTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['folder'], self.folder)
         self.assertContains(response, 'qovluğuna qayıt')
+
+    def test_reorder_folder_modules_saves_custom_order(self):
+        response = self.client.post(
+            reverse('reorder_folder_sets', args=[self.folder.id]),
+            data='{"order": [%d, %d]}' % (self.set_a2.id, self.set_a1.id),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.folder.refresh_from_db()
+        self.assertEqual(self.folder.set_order, [self.set_a2.id, self.set_a1.id])
+
+        page = self.client.get(reverse('folder_detail', args=[self.folder.id]))
+        ordered_titles = [set_obj.title for set_obj in page.context['folder_sets']]
+        self.assertEqual(ordered_titles, ['A1-2', 'A1'])
+
+    def test_folder_study_uses_module_order_and_combines_cards(self):
+        self.folder.set_order = [self.set_a2.id, self.set_a1.id]
+        self.folder.save(update_fields=['set_order'])
+
+        response = self.client.get(reverse('folder_study', args=[self.folder.id]))
+        self.assertEqual(response.status_code, 200)
+        terms = [card.term for card in response.context['cards']]
+        self.assertEqual(terms, ['book', 'apple'])
+
+    def test_folder_study_can_be_filtered_by_tag(self):
+        tag = Tag.objects.create(name='A1 Sözlər')
+        self.folder.tags.add(tag)
+        self.set_a1.tags.add(tag)
+
+        response = self.client.get(
+            reverse('folder_study', args=[self.folder.id]),
+            {'tag': tag.id},
+        )
+        self.assertEqual(response.status_code, 200)
+        terms = [card.term for card in response.context['cards']]
+        self.assertEqual(terms, ['apple'])
+
+    def test_folder_study_modes_render_aggregated_cards(self):
+        urls = [
+            reverse('folder_test_setup', args=[self.folder.id]),
+            reverse('folder_quiz', args=[self.folder.id]),
+            reverse('folder_written', args=[self.folder.id]),
+            reverse('folder_match', args=[self.folder.id]),
+        ]
+        for url in urls:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)

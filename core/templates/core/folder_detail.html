@@ -18,6 +18,12 @@
             {% endif %}
         </div>
         <div class="d-flex flex-wrap gap-2">
+            {% if total_set_count %}
+                <button type="button" class="btn btn-gradient-primary d-inline-flex align-items-center gap-2 px-4 py-2" data-bs-toggle="modal" data-bs-target="#folderStudyModal">
+                    <i class="fa-solid fa-play fs-5"></i>
+                    {% if active_tag %}#{{ active_tag.name }} öyrən{% else %}Qovluğu öyrən{% endif %}
+                </button>
+            {% endif %}
             <a href="{% url 'create_set' %}?folder={{ folder.id }}" class="btn btn-gradient-success d-inline-flex align-items-center gap-2 px-4 py-2">
                 <i class="fa-solid fa-plus fs-5"></i> Yeni modul
             </a>
@@ -73,6 +79,7 @@
         </div>
         <div class="col-8 col-md-3">
             <select name="sort" class="form-select" onchange="this.form.submit()">
+                <option value="custom" {% if sort == 'custom' %}selected{% endif %}>Qovluq sırası</option>
                 <option value="title_asc" {% if sort == 'title_asc' %}selected{% endif %}>Ad (A–Z)</option>
                 <option value="title_desc" {% if sort == 'title_desc' %}selected{% endif %}>Ad (Z–A)</option>
                 <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Ən yenilər</option>
@@ -88,9 +95,15 @@
 
     <!-- Sets inside this folder -->
     {% if folder_sets %}
-        <div class="d-flex flex-column gap-3 mb-4">
+        {% if custom_order_active and folder_sets|length > 1 %}
+            <p class="text-muted small mb-2"><i class="fa-solid fa-grip-vertical me-1"></i> Modulları sürüşdürərək və ya oxlarla sıralayın. Ən yuxarıdakı modul öyrənmədə birinci gəlir.</p>
+        {% endif %}
+        <div class="d-flex flex-column gap-3 mb-4 folder-module-list">
             {% for set in folder_sets %}
-            <div class="glass-card set-card module-row p-3 p-md-4">
+            <div class="glass-card set-card module-row p-3 p-md-4{% if custom_order_active %} folder-sortable{% endif %}" data-set-id="{{ set.id }}" {% if custom_order_active %}draggable="true"{% endif %}>
+                {% if custom_order_active %}
+                    <div class="folder-drag-handle" title="Sürüşdürərək sırala"><i class="fa-solid fa-grip-vertical"></i></div>
+                {% endif %}
                 <div class="d-flex flex-column flex-md-row justify-content-between gap-3">
                     <div class="flex-grow-1 min-w-0">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
@@ -125,6 +138,16 @@
                     </div>
 
                     <div class="d-flex flex-wrap align-items-center align-content-start gap-2 module-actions">
+                        {% if custom_order_active %}
+                            <div class="d-flex flex-column gap-1">
+                                <button type="button" class="btn btn-outline-glass btn-sm folder-move-up" title="Yuxarı sürüşdür" aria-label="Yuxarı sürüşdür">
+                                    <i class="fa-solid fa-arrow-up"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-glass btn-sm folder-move-down" title="Aşağı sürüşdür" aria-label="Aşağı sürüşdür">
+                                    <i class="fa-solid fa-arrow-down"></i>
+                                </button>
+                            </div>
+                        {% endif %}
                         <a href="{% url 'study' set.id %}" class="btn btn-gradient-primary btn-sm d-inline-flex align-items-center gap-2">
                             <i class="fa-solid fa-clone"></i> Flashcard
                         </a>
@@ -186,6 +209,75 @@
             {% endif %}
         </div>
     {% endif %}
+</div>
+
+<!-- Modal: Study Folder / Tag -->
+<div class="modal fade" id="folderStudyModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content glass-card border-secondary text-white p-3">
+            <div class="modal-header border-secondary border-opacity-25 pb-3">
+                <div>
+                    <h5 class="modal-title fw-bold">
+                        <i class="fa-solid fa-play text-success me-2"></i>
+                        {% if active_tag %}#{{ active_tag.name }} modullarını öyrən{% else %}{{ folder.title }} qovluğunu öyrən{% endif %}
+                    </h5>
+                    <p class="text-muted small mb-0 mt-1">
+                        {{ scope_set_count }} modul · Modullar qovluqdakı sıra ilə, ən yuxarıdakı birinci gəlir.
+                    </p>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-3">
+                <p class="text-muted small mb-3">Necə öyrənmək istəyirsiniz?</p>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <a href="{% url 'folder_study' folder.id %}{% if active_tag %}?tag={{ active_tag.id }}{% endif %}" class="choice-card text-decoration-none d-block h-100">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="choice-icon"><i class="fa-solid fa-clone"></i></span>
+                                <span>
+                                    <span class="d-block fw-bold text-white">Flashcards</span>
+                                    <span class="d-block small text-muted">Bütün modulları kart-kart keç.</span>
+                                </span>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <a href="{% url 'folder_test_setup' folder.id %}{% if active_tag %}?tag={{ active_tag.id }}{% endif %}" class="choice-card text-decoration-none d-block h-100">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="choice-icon"><i class="fa-solid fa-square-check"></i></span>
+                                <span>
+                                    <span class="d-block fw-bold text-white">Test</span>
+                                    <span class="d-block small text-muted">Qovluq üzrə çoxseçimli test.</span>
+                                </span>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <a href="{% url 'folder_match' folder.id %}{% if active_tag %}?tag={{ active_tag.id }}{% endif %}" class="choice-card text-decoration-none d-block h-100">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="choice-icon"><i class="fa-solid fa-puzzle-piece"></i></span>
+                                <span>
+                                    <span class="d-block fw-bold text-white">Uyğunlaşdır</span>
+                                    <span class="d-block small text-muted">Modullar arası cütləri uyğunlaşdır.</span>
+                                </span>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <a href="{% url 'folder_written' folder.id %}{% if active_tag %}?tag={{ active_tag.id }}{% endif %}" class="choice-card text-decoration-none d-block h-100">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="choice-icon"><i class="fa-solid fa-keyboard"></i></span>
+                                <span>
+                                    <span class="d-block fw-bold text-white">Yazılı</span>
+                                    <span class="d-block small text-muted">Cavabı özün yazaraq yoxla.</span>
+                                </span>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Modal: Add Set to Folder -->
@@ -322,5 +414,97 @@
         </div>
     </div>
     {% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if custom_order_active %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const list = document.querySelector('.folder-module-list');
+    if (!list) return;
+
+    const reorderUrl = "{% url 'reorder_folder_sets' folder.id %}";
+    const csrfToken = "{{ csrf_token }}";
+    let draggedRow = null;
+
+    function currentOrder() {
+        return Array.from(list.querySelectorAll('.module-row')).map(function (row) {
+            return parseInt(row.dataset.setId, 10);
+        }).filter(function (id) { return !Number.isNaN(id); });
+    }
+
+    function saveOrder() {
+        fetch(reorderUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ order: currentOrder() })
+        }).catch(function () {
+            window.location.reload();
+        });
+    }
+
+    function moveRow(row, direction) {
+        if (!row) return;
+        if (direction < 0 && row.previousElementSibling) {
+            list.insertBefore(row, row.previousElementSibling);
+        } else if (direction > 0 && row.nextElementSibling) {
+            list.insertBefore(row.nextElementSibling, row);
+        } else {
+            return;
+        }
+        saveOrder();
+    }
+
+    list.addEventListener('dragstart', function (event) {
+        const row = event.target.closest('.module-row');
+        if (!row) return;
+        draggedRow = row;
+        row.classList.add('is-dragging');
+        if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', row.dataset.setId || '');
+        }
+    });
+
+    list.addEventListener('dragover', function (event) {
+        if (!draggedRow) return;
+        event.preventDefault();
+        const target = event.target.closest('.module-row');
+        if (!target || target === draggedRow) return;
+        const box = target.getBoundingClientRect();
+        const after = (event.clientY - box.top) > (box.height / 2);
+        list.insertBefore(draggedRow, after ? target.nextSibling : target);
+    });
+
+    list.addEventListener('drop', function (event) {
+        if (!draggedRow) return;
+        event.preventDefault();
+        saveOrder();
+    });
+
+    list.addEventListener('dragend', function () {
+        if (draggedRow) {
+            draggedRow.classList.remove('is-dragging');
+            draggedRow = null;
+        }
+    });
+
+    list.querySelectorAll('.folder-move-up').forEach(function (button) {
+        button.addEventListener('click', function () {
+            moveRow(button.closest('.module-row'), -1);
+        });
+    });
+
+    list.querySelectorAll('.folder-move-down').forEach(function (button) {
+        button.addEventListener('click', function () {
+            moveRow(button.closest('.module-row'), 1);
+        });
+    });
+});
+</script>
 {% endif %}
 {% endblock %}

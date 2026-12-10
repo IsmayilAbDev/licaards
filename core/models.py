@@ -172,6 +172,7 @@ class Folder(models.Model):
     description = models.TextField(blank=True)
     sets = models.ManyToManyField(Set, blank=True, related_name='folders')
     tags = models.ManyToManyField(Tag, blank=True, related_name='folders')
+    set_order = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

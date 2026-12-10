@@ -446,12 +446,9 @@ def manage_set_folders(request, set_id):
         selected_folder_ids = request.POST.getlist('folder_ids')
         for folder in user_folders:
             if str(folder.id) in selected_folder_ids:
-                folder.sets.add(set_obj)
-                set_tags = list(set_obj.tags.all())
-                if set_tags:
-                    folder.tags.add(*set_tags)
+                _folder_add_set(folder, set_obj)
             else:
-                folder.sets.remove(set_obj)
+                _folder_remove_set(folder, set_obj)
         
         next_url = request.POST.get('next') or redirect('study', set_id=set_obj.id).url
         return redirect(next_url)
@@ -467,6 +464,85 @@ def manage_set_folders(request, set_id):
 
 
 # --- QOVLUQ (FOLDER) VIEWS ---
+
+def _folder_order_ids(folder):
+    """Qovluqdakı modulların yadda saxlanmış sırasını qaytarır."""
+    return [
+        int(value) for value in (folder.set_order or [])
+        if str(value).isdigit()
+    ]
+
+
+def _folder_add_set(folder, set_obj):
+    """Modulu qovluğa əlavə edir və sıranın sonuna yazır."""
+    folder.sets.add(set_obj)
+    order = _folder_order_ids(folder)
+    if set_obj.id not in order:
+        order.append(set_obj.id)
+        folder.set_order = order
+        folder.save(update_fields=['set_order'])
+    set_tags = list(set_obj.tags.all())
+    if set_tags:
+        folder.tags.add(*set_tags)
+
+
+def _folder_remove_set(folder, set_obj):
+    """Modulu qovluqdan çıxarır və sıradan silir."""
+    folder.sets.remove(set_obj)
+    order = [set_id for set_id in _folder_order_ids(folder) if set_id != set_obj.id]
+    folder.set_order = order
+    folder.save(update_fields=['set_order'])
+
+
+def _ordered_folder_sets(folder, tag=None):
+    """Qovluqdakı modulları istifadəçinin sürüşdürdüyü sıra ilə qaytarır."""
+    sets_qs = folder.sets.all()
+    if tag is not None:
+        sets_qs = sets_qs.filter(tags=tag)
+    sets = list(sets_qs.prefetch_related('tags'))
+    by_id = {set_obj.id: set_obj for set_obj in sets}
+    ordered = []
+    seen = set()
+    for set_id in _folder_order_ids(folder):
+        set_obj = by_id.get(set_id)
+        if set_obj is not None and set_id not in seen:
+            ordered.append(set_obj)
+            seen.add(set_id)
+    for set_obj in sorted(
+        (item for item in sets if item.id not in seen),
+        key=lambda item: (item.created_at, item.id),
+    ):
+        ordered.append(set_obj)
+    return ordered
+
+
+def _folder_scope(request, folder):
+    """Folder study üçün aktiv teq, modullar və bütün kartları hazırlayır."""
+    tag = None
+    tag_param = (request.GET.get('tag') or '').strip()
+    if tag_param.isdigit():
+        tag = folder.tags.filter(id=tag_param).first()
+
+    sets = _ordered_folder_sets(folder, tag)
+    cards = []
+    for set_obj in sets:
+        cards.extend(set_obj.cards.order_by('position', 'id'))
+
+    title = folder.title
+    if tag:
+        title = f'{title} · #{tag.name}'
+    return tag, sets, cards, title
+
+
+def _folder_scope_url(name, folder, tag=None, **params):
+    query = {key: value for key, value in params.items() if value not in (None, '')}
+    if tag:
+        query['tag'] = tag.id
+    url = reverse(name, args=[folder.id])
+    if query:
+        url = f"{url}?{urlencode(query)}"
+    return url
+
 
 @login_required
 def folder_list(request):
@@ -499,13 +575,10 @@ def folder_detail(request, folder_id):
         
         if add_set_id:
             set_to_add = get_object_or_404(Set, id=add_set_id, user=request.user)
-            folder.sets.add(set_to_add)
-            set_tags = list(set_to_add.tags.all())
-            if set_tags:
-                folder.tags.add(*set_tags)
+            _folder_add_set(folder, set_to_add)
         elif remove_set_id:
             set_to_remove = get_object_or_404(Set, id=remove_set_id, user=request.user)
-            folder.sets.remove(set_to_remove)
+            _folder_remove_set(folder, set_to_remove)
             
         return redirect('folder_detail', folder_id=folder.id)
 
@@ -525,7 +598,7 @@ def folder_detail(request, folder_id):
         active_tag = folder.tags.filter(id=tag_param).first()
 
     query = (request.GET.get('q') or '').strip()
-    sort = (request.GET.get('sort') or 'title_asc').strip()
+    sort = (request.GET.get('sort') or 'custom').strip()
 
     folder_sets_qs = folder.sets.annotate(card_count=Count('cards', distinct=True))
     if active_tag:
@@ -543,25 +616,42 @@ def folder_detail(request, folder_id):
         'cards_desc': ('-card_count', 'title'),
         'cards_asc': ('card_count', 'title'),
     }
-    folder_sets = list(
-        folder_sets_qs.order_by(*sort_map.get(sort, sort_map['title_asc']))
-        .prefetch_related('tags')
-    )
+    if sort == 'custom' or sort not in sort_map:
+        sort = 'custom'
+        by_id = {set_obj.id: set_obj for set_obj in folder_sets_qs.prefetch_related('tags')}
+        folder_sets = []
+        for set_id in _folder_order_ids(folder):
+            set_obj = by_id.pop(set_id, None)
+            if set_obj is not None:
+                folder_sets.append(set_obj)
+        folder_sets.extend(sorted(
+            by_id.values(), key=lambda item: (item.created_at, item.id)
+        ))
+    else:
+        folder_sets = list(
+            folder_sets_qs.order_by(*sort_map[sort]).prefetch_related('tags')
+        )
 
     available_sets = Set.objects.filter(user=request.user).exclude(
         id__in=folder.sets.values_list('id', flat=True)
+    )
+    scope_set_count = (
+        folder.sets.filter(tags=active_tag).count()
+        if active_tag else folder.sets.count()
     )
 
     return render(request, 'core/folder_detail.html', {
         'folder': folder,
         'folder_sets': folder_sets,
-        'all_folder_sets': folder.sets.order_by('title'),
+        'all_folder_sets': _ordered_folder_sets(folder),
         'available_sets': available_sets,
         'folder_tags': folder_tags,
         'active_tag': active_tag,
         'query': query,
-        'sort': sort if sort in sort_map else 'title_asc',
+        'sort': sort,
+        'custom_order_active': sort == 'custom',
         'total_set_count': folder.sets.count(),
+        'scope_set_count': scope_set_count,
     })
 
 @login_required
@@ -648,6 +738,331 @@ def remove_set_tag(request, folder_id, set_id, tag_id):
 
 
 @login_required
+@require_POST
+def reorder_folder_sets(request, folder_id):
+    """Qovluqdakı modulların sırasını yadda saxlayır (drag & drop)."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    try:
+        payload = json.loads(request.body or '{}')
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'Yanlış məlumat'}, status=400)
+
+    valid_ids = list(folder.sets.values_list('id', flat=True))
+    order = []
+    for value in payload.get('order', []):
+        try:
+            set_id = int(value)
+        except (TypeError, ValueError):
+            continue
+        if set_id in valid_ids and set_id not in order:
+            order.append(set_id)
+    for set_id in _folder_order_ids(folder):
+        if set_id in valid_ids and set_id not in order:
+            order.append(set_id)
+    for set_id in valid_ids:
+        if set_id not in order:
+            order.append(set_id)
+
+    folder.set_order = order
+    folder.save(update_fields=['set_order'])
+    return JsonResponse({'ok': True, 'order': order})
+
+
+def _folder_mode_urls(folder, tag):
+    return {
+        'study_url': _folder_scope_url('folder_study', folder, tag),
+        'test_url': _folder_scope_url('folder_test_setup', folder, tag),
+        'match_url': _folder_scope_url('folder_match', folder, tag),
+        'written_url': _folder_scope_url('folder_written', folder, tag),
+        'back_url': _folder_scope_url('folder_detail', folder, tag),
+        'back_label': 'Qovluğa qayıt',
+        'edit_url': reverse('folder_detail', args=[folder.id]),
+    }
+
+
+@login_required
+def folder_study(request, folder_id):
+    """Qovluqdakı bütün modulları vahid flashcard sessiyasında öyrənmək."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    tag, sets, cards, scope_title = _folder_scope(request, folder)
+
+    progress_map = {
+        progress.card_id: progress
+        for progress in CardProgress.objects.filter(user=request.user, card__in=cards)
+    }
+    cards_data = [
+        _card_payload(card, progress_map.get(card.id)) for card in cards
+    ]
+
+    profile = _profile(request.user)
+    daily = _today_stats(request.user, profile)
+    avg_mastery = round(
+        sum(item['mastery'] for item in cards_data) / len(cards_data)
+    ) if cards_data else 0
+
+    context = {
+        'folder': folder,
+        'scope_tag': tag,
+        'scope_title': scope_title,
+        'set': sets[0] if sets else None,
+        'cards': cards,
+        'cards_json': _json_for_script(cards_data),
+        'starred_count': sum(1 for card in cards if card.is_starred),
+        'daily': daily,
+        'avg_mastery': avg_mastery,
+        'tts_lang': _tts_lang(sets[0] if sets else None, profile),
+    }
+    context.update(_folder_mode_urls(folder, tag))
+    return render(request, 'core/study.html', context)
+
+
+@login_required
+def folder_test_setup(request, folder_id):
+    """Qovluq üzrə test ayarları."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    tag, sets, cards, scope_title = _folder_scope(request, folder)
+
+    card_count = len(cards)
+    starred_count = sum(1 for card in cards if card.is_starred)
+
+    order = request.GET.get('order', 'random')
+    if order not in ('sequential', 'random'):
+        order = 'random'
+
+    mode = request.GET.get('mode', 'mc')
+    if mode not in ('mc', 'written', 'tf', 'mixed'):
+        mode = 'mc'
+
+    direction = request.GET.get('direction', 'term_to_def')
+    if direction not in ('term_to_def', 'def_to_term'):
+        direction = 'term_to_def'
+
+    starred_only = _is_starred_only(request)
+    scope_count = starred_count if starred_only else card_count
+
+    ranges_raw = (request.GET.get('ranges') or '').strip()
+    if starred_only and scope_count == 0:
+        selected_indices, range_error = [], 'no_starred'
+    else:
+        selected_indices, range_error = _parse_question_ranges(ranges_raw, scope_count)
+
+    if range_error:
+        range_message = _range_error_message(range_error, scope_count)
+        selected_count = 0
+    else:
+        range_message = (
+            _range_error_message(request.GET.get('error', ''), scope_count)
+            if request.GET.get('error') else ''
+        )
+        selected_count = len(selected_indices)
+
+    progress_qs = CardProgress.objects.filter(user=request.user, card__in=cards)
+    context = {
+        'folder': folder,
+        'scope_tag': tag,
+        'scope_title': scope_title,
+        'set': sets[0] if sets else None,
+        'card_count': card_count,
+        'starred_count': starred_count,
+        'scope_count': scope_count,
+        'starred_only': starred_only,
+        'order': order,
+        'mode': mode,
+        'direction': direction,
+        'ranges': ranges_raw,
+        'selected_count': selected_count,
+        'range_error': range_message,
+        'avg_mastery': round(progress_qs.aggregate(avg=Avg('mastery'))['avg'] or 0),
+        'quiz_url': reverse('folder_quiz', args=[folder.id]),
+        'written_url': reverse('folder_written', args=[folder.id]),
+    }
+    context.update(_folder_mode_urls(folder, tag))
+    return render(request, 'core/test_setup.html', context)
+
+
+@login_required
+def folder_quiz(request, folder_id):
+    """Qovluqdakı bütün modullar üzrə test rejimi."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    tag, sets, all_cards, scope_title = _folder_scope(request, folder)
+
+    order = request.GET.get('order', 'random')
+    if order not in ('sequential', 'random'):
+        order = 'random'
+
+    mode = request.GET.get('mode', 'mc')
+    if mode not in ('mc', 'tf', 'mixed', 'written'):
+        mode = 'mc'
+    if mode == 'written':
+        params = {
+            'order': order,
+            'ranges': (request.GET.get('ranges') or '').strip(),
+            'direction': request.GET.get('direction', 'term_to_def'),
+            'starred': '1' if _is_starred_only(request) else '',
+        }
+        if tag:
+            params['tag'] = tag.id
+        return redirect('{}?{}'.format(
+            reverse('folder_written', args=[folder.id]),
+            urlencode({key: value for key, value in params.items() if value}),
+        ))
+
+    direction = request.GET.get('direction', 'term_to_def')
+    if direction not in ('term_to_def', 'def_to_term'):
+        direction = 'term_to_def'
+
+    starred_only = _is_starred_only(request)
+    ranges_raw = (request.GET.get('ranges') or '').strip()
+    cards, range_error = _select_cards(
+        None, order, ranges_raw, starred_only, base_cards=all_cards
+    )
+    if range_error:
+        params = {
+            'ranges': ranges_raw,
+            'order': order,
+            'mode': mode,
+            'direction': direction,
+            'error': range_error,
+        }
+        if starred_only:
+            params['starred'] = '1'
+        if tag:
+            params['tag'] = tag.id
+        return redirect('{}?{}'.format(
+            reverse('folder_test_setup', args=[folder.id]), urlencode(params)
+        ))
+
+    questions = _build_questions(cards, mode, direction, request.user)
+    setup_query = urlencode({
+        key: value for key, value in (
+            ('order', order), ('ranges', ranges_raw), ('mode', mode),
+            ('direction', direction), ('starred', '1' if starred_only else ''),
+            ('tag', tag.id if tag else ''),
+        ) if value
+    })
+    return render(request, 'core/quiz.html', {
+        'folder': folder,
+        'scope_tag': tag,
+        'scope_title': scope_title,
+        'set': sets[0] if sets else None,
+        'questions_json': _json_for_script(questions),
+        'total_questions': len(questions),
+        'order': order,
+        'mode': mode,
+        'direction': direction,
+        'ranges': ranges_raw,
+        'starred_only': starred_only,
+        'selected_count': len(cards),
+        'setup_url': reverse('folder_test_setup', args=[folder.id]),
+        'setup_query': setup_query,
+    })
+
+
+@login_required
+def folder_written(request, folder_id):
+    """Qovluqdakı bütün modullar üzrə yazılı test rejimi."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    tag, sets, all_cards, scope_title = _folder_scope(request, folder)
+
+    order = request.GET.get('order', 'random')
+    if order not in ('sequential', 'random'):
+        order = 'random'
+
+    direction = request.GET.get('direction', 'term_to_def')
+    if direction not in ('term_to_def', 'def_to_term'):
+        direction = 'term_to_def'
+
+    starred_only = _is_starred_only(request)
+    ranges_raw = (request.GET.get('ranges') or '').strip()
+    cards, range_error = _select_cards(
+        None, order, ranges_raw, starred_only, base_cards=all_cards
+    )
+    if range_error:
+        params = {
+            'ranges': ranges_raw,
+            'order': order,
+            'mode': 'written',
+            'direction': direction,
+            'error': range_error,
+        }
+        if starred_only:
+            params['starred'] = '1'
+        if tag:
+            params['tag'] = tag.id
+        return redirect('{}?{}'.format(
+            reverse('folder_test_setup', args=[folder.id]), urlencode(params)
+        ))
+
+    questions = []
+    for card in cards:
+        prompt, _answer = _question_side(card, direction)
+        questions.append({
+            'card_id': card.id,
+            'term': card.term if direction == 'term_to_def' else '',
+            'prompt': prompt,
+            'prompt_html': _plain_html(prompt),
+            'image_url': card.image.url if card.image else '',
+            'direction': direction,
+            'prompt_label': 'Termin' if direction == 'term_to_def' else 'Tərif',
+        })
+
+    setup_query = urlencode({
+        key: value for key, value in (
+            ('order', order), ('ranges', ranges_raw), ('mode', 'written'),
+            ('direction', direction), ('starred', '1' if starred_only else ''),
+            ('tag', tag.id if tag else ''),
+        ) if value
+    })
+    return render(request, 'core/written.html', {
+        'folder': folder,
+        'scope_tag': tag,
+        'scope_title': scope_title,
+        'set': sets[0] if sets else None,
+        'questions_json': _json_for_script(questions),
+        'total_questions': len(questions),
+        'order': order,
+        'direction': direction,
+        'ranges': ranges_raw,
+        'starred_only': starred_only,
+        'selected_count': len(cards),
+        'setup_url': reverse('folder_test_setup', args=[folder.id]),
+        'setup_query': setup_query,
+    })
+
+
+@login_required
+def folder_match(request, folder_id):
+    """Qovluqdakı bütün modullardan uyğunlaşdırma oyunu."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    tag, sets, cards, scope_title = _folder_scope(request, folder)
+
+    selected_cards = random.sample(cards, min(len(cards), 6))
+    tiles = []
+    for card in selected_cards:
+        tiles.append({
+            'id': f"term_{card.id}", 'match_id': card.id,
+            'text': strip_rich_markup(card.term), 'type': 'term',
+        })
+        tiles.append({
+            'id': f"def_{card.id}", 'match_id': card.id,
+            'text': strip_rich_markup(card.definition), 'type': 'definition',
+        })
+    random.shuffle(tiles)
+
+    context = {
+        'folder': folder,
+        'scope_tag': tag,
+        'scope_title': scope_title,
+        'set': sets[0] if sets else None,
+        'tiles_json': _json_for_script(tiles),
+        'pair_count': len(selected_cards),
+        'card_count': len(selected_cards),
+        'study_url': _folder_scope_url('folder_study', folder, tag),
+    }
+    return render(request, 'core/match.html', context)
+
+
+@login_required
 def edit_folder(request, folder_id):
     """Qovluğun adını və təsvirini redaktə etmək"""
     folder = get_object_or_404(Folder, id=folder_id, user=request.user)
@@ -695,12 +1110,19 @@ def study(request, set_id):
 
     return render(request, 'core/study.html', {
         'set': set_obj,
+        'scope_title': set_obj.title,
         'cards': cards,
         'cards_json': _json_for_script(cards_data),
         'starred_count': sum(1 for c in cards if c.is_starred),
         'daily': daily,
         'avg_mastery': avg_mastery,
         'tts_lang': _tts_lang(set_obj, profile),
+        'study_url': reverse('study', args=[set_obj.id]),
+        'test_url': reverse('test_setup', args=[set_obj.id]),
+        'match_url': reverse('match_mode', args=[set_obj.id]),
+        'edit_url': reverse('edit_set', args=[set_obj.id]),
+        'back_url': reverse('home'),
+        'back_label': 'Bütün dəstlər',
     })
 
 
@@ -995,14 +1417,19 @@ def _scope_cards(set_obj, starred_only=False):
     return list(cards)
 
 
-def _select_cards(set_obj, order, ranges_raw=None, starred_only=False):
+def _select_cards(set_obj, order, ranges_raw=None, starred_only=False, base_cards=None):
     """Əvvəl ulduz filtrini, SONRA sual aralığını, ən sonda sıranı tətbiq edir.
 
     - Nömrələmə filtr tətbiq olunmuş kart bazasının orijinal sırası ilə 1-dən başlayır.
     - Orijinal dəst sırası və kartlar dəyişdirilmir - yalnız surət süzülür.
     Qaytarır: (cards, error_code)
     """
-    all_cards = _scope_cards(set_obj, starred_only)
+    if base_cards is None:
+        all_cards = _scope_cards(set_obj, starred_only)
+    else:
+        all_cards = [
+            card for card in base_cards if not starred_only or card.is_starred
+        ]
     if starred_only and not all_cards:
         return [], 'no_starred'
 
@@ -1238,6 +1665,7 @@ def test_setup(request, set_id):
     progress_qs = CardProgress.objects.filter(user=request.user, card__set=set_obj)
     return render(request, 'core/test_setup.html', {
         'set': set_obj,
+        'scope_title': set_obj.title,
         'card_count': card_count,
         'starred_count': starred_count,
         'scope_count': scope_count,
@@ -1249,6 +1677,11 @@ def test_setup(request, set_id):
         'selected_count': selected_count,
         'range_error': range_message,
         'avg_mastery': round(progress_qs.aggregate(avg=Avg('mastery'))['avg'] or 0),
+        'study_url': reverse('study', args=[set_obj.id]),
+        'match_url': reverse('match_mode', args=[set_obj.id]),
+        'edit_url': reverse('edit_set', args=[set_obj.id]),
+        'quiz_url': reverse('quiz_mode', args=[set_obj.id]),
+        'written_url': reverse('written_mode', args=[set_obj.id]),
     })
 
 
@@ -1291,6 +1724,7 @@ def written_mode(request, set_id):
 
     return render(request, 'core/written.html', {
         'set': set_obj,
+        'scope_title': set_obj.title,
         'questions_json': _json_for_script(questions),
         'total_questions': len(questions),
         'order': order,
@@ -1298,6 +1732,7 @@ def written_mode(request, set_id):
         'ranges': ranges_raw,
         'starred_only': starred_only,
         'selected_count': len(cards),
+        'setup_url': reverse('test_setup', args=[set_obj.id]),
         'setup_query': urlencode({k: v for k, v in (
             ('order', order), ('ranges', ranges_raw), ('mode', 'written'),
             ('direction', direction), ('starred', '1' if starred_only else ''),
@@ -1389,6 +1824,7 @@ def quiz_mode(request, set_id):
 
     return render(request, 'core/quiz.html', {
         'set': set_obj,
+        'scope_title': set_obj.title,
         'questions_json': _json_for_script(questions),
         'total_questions': len(questions),
         'order': order,
@@ -1397,6 +1833,7 @@ def quiz_mode(request, set_id):
         'ranges': ranges_raw,
         'starred_only': starred_only,
         'selected_count': len(cards),
+        'setup_url': reverse('test_setup', args=[set_obj.id]),
         'setup_query': urlencode({k: v for k, v in (
             ('order', order), ('ranges', ranges_raw), ('mode', mode),
             ('direction', direction), ('starred', '1' if starred_only else ''),
@@ -1421,8 +1858,10 @@ def match_mode(request, set_id):
     
     return render(request, 'core/match.html', {
         'set': set_obj,
+        'scope_title': set_obj.title,
         'tiles_json': _json_for_script(tiles),
-        'pair_count': len(selected_cards)
+        'pair_count': len(selected_cards),
+        'study_url': reverse('study', args=[set_obj.id]),
     })
 
 def register(request):

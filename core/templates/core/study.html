@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ set.title }} - Flashcards · LI Caards{% endblock %}
+{% block title %}{{ scope_title|default:set.title }} - Flashcards · LI Caards{% endblock %}
 
 {% block extra_css %}
 {% endblock %}
@@ -10,10 +10,10 @@
     <!-- Top Header & Navigation -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
-            <a href="{% url 'home' %}" class="btn btn-outline-glass btn-sm mb-2">
-                <i class="fa-solid fa-arrow-left me-1"></i> Bütün dəstlər
+            <a href="{{ back_url|default:study_url }}" class="btn btn-outline-glass btn-sm mb-2">
+                <i class="fa-solid fa-arrow-left me-1"></i> {{ back_label|default:"Bütün dəstlər" }}
             </a>
-            <h1 class="fw-bold mb-0 text-white">{{ set.title }}</h1>
+            <h1 class="fw-bold mb-0 text-white">{{ scope_title|default:set.title }}</h1>
             <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
                 <span class="mastery-pill"><span class="dot"></span> Orta mənimsəmə {{ avg_mastery }}%</span>
             </div>
@@ -21,16 +21,17 @@
 
         <!-- Modes Selector & Direct Action Buttons -->
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <a href="{% url 'study' set.id %}" class="btn btn-gradient-primary btn-sm px-3 active">
+            <a href="{{ study_url }}" class="btn btn-gradient-primary btn-sm px-3 active">
                 <i class="fa-solid fa-clone me-1"></i> Flashcard
             </a>
-            <a href="{% url 'test_setup' set.id %}" class="btn btn-outline-glass btn-sm px-3">
+            <a href="{{ test_url }}" class="btn btn-outline-glass btn-sm px-3">
                 <i class="fa-solid fa-square-check me-1 text-info"></i> Test
             </a>
-            <a href="{% url 'match_mode' set.id %}" class="btn btn-outline-glass btn-sm px-3">
+            <a href="{{ match_url }}" class="btn btn-outline-glass btn-sm px-3">
                 <i class="fa-solid fa-puzzle-piece me-1 text-warning"></i> Uyğunlaşdır
             </a>
 
+            {% if not folder %}
             <!-- More Actions Dropdown -->
             <div class="dropdown">
                 <button class="btn btn-outline-glass btn-sm px-2 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-label="Digər əməliyyatlar">
@@ -61,6 +62,7 @@
 
                 </ul>
             </div>
+            {% endif %}
         </div>
     </div>
 
@@ -102,7 +104,7 @@
                     <span class="text-uppercase text-muted small fw-bold mb-2 tracking-wider">Termin</span>
                     <img id="front-image" class="card-image d-none" alt="">
                     <div class="card-term-text" id="front-text">...</div>
-                    <button type="button" class="quick-edit-btn" id="quick-edit-front-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">
+                    <button type="button" class="quick-edit-btn {% if folder %}d-none{% endif %}" id="quick-edit-front-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">
                         <i class="fa-solid fa-pen fs-6"></i>
                     </button>
                     <button type="button" class="star-btn" id="star-front-btn" title="Ulduzla" aria-pressed="false">
@@ -119,7 +121,7 @@
                     <span class="text-uppercase text-accent small fw-bold mb-2 tracking-wider">Tərif / Məna</span>
                     <img id="back-image" class="card-image d-none" alt="">
                     <div class="card-def-text rich-content" id="back-text">...</div>
-                    <button type="button" class="quick-edit-btn" id="quick-edit-back-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">
+                    <button type="button" class="quick-edit-btn {% if folder %}d-none{% endif %}" id="quick-edit-back-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">
                         <i class="fa-solid fa-pen fs-6"></i>
                     </button>
                     <button type="button" class="star-btn" id="star-back-btn" title="Ulduzla" aria-pressed="false">
@@ -198,7 +200,7 @@
                 <button type="button" id="restart-btn" class="btn btn-outline-glass px-4">
                     <i class="fa-solid fa-rotate-right me-2"></i> Yenidən Başla
                 </button>
-                <a href="{% url 'test_setup' set.id %}" id="completion-test-link" class="btn btn-gradient-primary px-4">
+                <a href="{{ test_url }}" id="completion-test-link" class="btn btn-gradient-primary px-4">
                     <i class="fa-solid fa-square-check me-2"></i> Testə Keç
                 </a>
             </div>
@@ -281,8 +283,8 @@
         <div class="glass-card text-center p-5">
             <h3 class="fw-bold mb-2">Bu dəstdə hələ kart yoxdur</h3>
             <p class="text-muted mb-4">Kart əlavə etmək üçün dəsti redaktə edin.</p>
-            <a href="{% url 'edit_set' set.id %}" class="btn btn-gradient-primary">
-                <i class="fa-solid fa-pen-to-square me-2"></i> Kart Əlavə Et
+            <a href="{{ edit_url }}" class="btn btn-gradient-primary">
+                <i class="fa-solid fa-pen-to-square me-2"></i> {% if folder %}Qovluğa qayıt{% else %}Kart Əlavə Et{% endif %}
             </a>
         </div>
     {% endif %}
@@ -300,7 +302,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const CSRF_TOKEN = "{{ csrf_token }}";
     const TTS_LANG = "{{ tts_lang|escapejs }}";
     const MODE = 'study';
+    {% if folder %}
+    const QUICK_EDIT_URL_BASE = "";
+    {% else %}
     const QUICK_EDIT_URL_BASE = "{% url 'quick_edit_card' set.id 0 %}";
+    {% endif %}
 
     let deck = allCards.slice();   // cari (süzülmüş) kart siyahısı
     let starredOnly = false;       // "Yalnız ulduzlu" filtri
@@ -365,7 +371,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const starredCountBadge = document.getElementById('starred-count-badge');
     const starredSummary = document.getElementById('starred-summary');
     const completionTestLink = document.getElementById('completion-test-link');
-    const TEST_SETUP_URL = "{% url 'test_setup' set.id %}";
+    const TEST_SETUP_URL = "{{ test_url|escapejs }}";
     const starButtons = Array.prototype.slice.call(document.querySelectorAll('.star-btn'));
 
     function starredTotal() {
@@ -894,6 +900,7 @@ document.addEventListener('DOMContentLoaded', function() {
             e.preventDefault();
             const card = currentCard();
             if (!card || !quickEditModal) return;
+            if (!QUICK_EDIT_URL_BASE) return;
 
             if (!qeTerm.value.trim() || !qeDefinition.value.trim()) {
                 showQuickErrors(['Termin və tərif boş ola bilməz.']);

@@ -1,6 +1,6 @@
 ﻿{% extends 'base.html' %}
 
-{% block title %}{{ set.title }} - Test Ayarları · LI Caards{% endblock %}
+{% block title %}{{ scope_title|default:set.title }} - Test Ayarları · LI Caards{% endblock %}
 
 {% block extra_css %}
 {% endblock %}
@@ -9,14 +9,14 @@
 <div class="container my-3" style="max-width: 820px;">
     <!-- Header -->
     <div class="mb-4">
-        <a href="{% url 'study' set.id %}" class="btn btn-outline-glass btn-sm mb-2">
+        <a href="{{ study_url }}" class="btn btn-outline-glass btn-sm mb-2">
             <i class="fa-solid fa-arrow-left me-1"></i> Flashcard-a Qayıt
         </a>
         <h1 class="fw-bold mb-1 text-white">
             <i class="fa-solid fa-sliders text-info me-2"></i> Test Ayarları
         </h1>
         <p class="text-muted mb-0">
-            {{ set.title }}
+            {{ scope_title|default:set.title }}
             <span class="badge-mode ms-2"><i class="fa-solid fa-clone me-1"></i>{{ card_count }} kart</span>
             <span class="badge-mode ms-2"><i class="fa-solid fa-star me-1"></i>{{ starred_count }} ulduzlu</span>
         </p>
@@ -28,7 +28,7 @@
             <i class="fa-solid fa-circle-info text-warning fs-1 mb-3"></i>
             <h3 class="fw-bold mb-2">Bu dəstdə hələ kart yoxdur</h3>
             <p class="text-muted mb-4">Testə başlamaq üçün əvvəlcə kart əlavə edin.</p>
-            <a href="{% url 'edit_set' set.id %}" class="btn btn-gradient-primary">
+            <a href="{{ edit_url }}" class="btn btn-gradient-primary">
                 <i class="fa-solid fa-pen-to-square me-2"></i> Kart Əlavə Et
             </a>
         </div>
@@ -93,7 +93,7 @@
                     </label>
                 </div>
             </div>
-            <a href="{% url 'match_mode' set.id %}" class="choice-card text-decoration-none d-block mb-4">
+            <a href="{{ match_url }}" class="choice-card text-decoration-none d-block mb-4">
                 <div class="d-flex align-items-start gap-3">
                     <span class="choice-icon"><i class="fa-solid fa-puzzle-piece"></i></span>
                     <span>
@@ -266,8 +266,9 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const startBtn = document.getElementById('start-test-btn');
-    const mcUrl = "{% url 'quiz_mode' set.id %}";
-    const writtenUrl = "{% url 'written_mode' set.id %}";
+    const mcUrl = "{{ quiz_url|escapejs }}";
+    const writtenUrl = "{{ written_url|escapejs }}";
+    const scopeTag = "{{ scope_tag.id|default:'' }}";
 
     function refreshActive() {
         document.querySelectorAll('.choice-card').forEach(function (card) {
@@ -430,6 +431,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (ranges) {
             params.set('ranges', ranges);
+        }
+        if (scopeTag) {
+            params.set('tag', scopeTag);
         }
 
         window.location.href = base + '?' + params.toString();
