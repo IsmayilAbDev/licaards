@@ -1681,3 +1681,23 @@ body.is-swiping-card * {
         color: var(--li-text) !important;
     }
 }
+
+/* Rating tap feedback: visible effect that clears automatically */
+#rate-known-btn,
+#rate-again-btn {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+#rate-known-btn.rating-tap {
+    transform: translateY(1px) scale(0.97);
+    background: rgba(60, 207, 207, 0.18);
+    border-color: #3CCFCF;
+    color: #3CCFCF !important;
+    box-shadow: 0 0 0 4px rgba(60, 207, 207, 0.12);
+}
+#rate-again-btn.rating-tap {
+    transform: translateY(1px) scale(0.97);
+    background: var(--li-accent-soft);
+    border-color: rgba(66, 85, 255, 0.5);
+    color: var(--li-accent-strong) !important;
+    box-shadow: 0 0 0 4px rgba(66, 85, 255, 0.12);
+}

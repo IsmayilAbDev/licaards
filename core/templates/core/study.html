@@ -750,14 +750,25 @@ document.addEventListener('DOMContentLoaded', function() {
         .finally(function () { progressLocked = false; });
     }
 
+    function flashRatingButton(button) {
+        if (!button) return;
+        button.classList.remove('rating-tap');
+        // Reflow ki, eyni düyməyə ardıcıl basanda animasiya yenidən işə düşsün.
+        void button.offsetWidth;
+        button.classList.add('rating-tap');
+        setTimeout(function () { button.classList.remove('rating-tap'); }, 220);
+    }
+
     if (rateKnownBtn) {
         rateKnownBtn.addEventListener('click', function () {
+            flashRatingButton(rateKnownBtn);
             rateKnownBtn.blur();
             recordProgress(true, true);
         });
     }
     if (rateAgainBtn) {
         rateAgainBtn.addEventListener('click', function () {
+            flashRatingButton(rateAgainBtn);
             rateAgainBtn.blur();
             recordProgress(false, true);
         });
