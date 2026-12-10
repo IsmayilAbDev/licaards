@@ -54,6 +54,11 @@ urlpatterns = [
     # Qovluqlar (Folders)
     path('folders/', views.folder_list, name='folder_list'),
     path('folders/<int:folder_id>/', views.folder_detail, name='folder_detail'),
+    path('folders/<int:folder_id>/tags/create/', views.create_folder_tag, name='create_folder_tag'),
+    path('folders/<int:folder_id>/tags/<int:tag_id>/rename/', views.rename_folder_tag, name='rename_folder_tag'),
+    path('folders/<int:folder_id>/tags/<int:tag_id>/delete/', views.delete_folder_tag, name='delete_folder_tag'),
+    path('folders/<int:folder_id>/sets/<int:set_id>/tags/', views.update_set_tags, name='update_set_tags'),
+    path('folders/<int:folder_id>/sets/<int:set_id>/tags/<int:tag_id>/remove/', views.remove_set_tag, name='remove_set_tag'),
     path('folders/<int:folder_id>/edit/', views.edit_folder, name='edit_folder'),
     path('folders/<int:folder_id>/delete/', views.delete_folder, name='delete_folder'),
 

@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ folder.title }} - Qovluq · LI Caards{% endblock %}
+{% block title %}{{ folder.title }} · LI Caards{% endblock %}
 
 {% block content %}
 <div class="container my-3">
     <!-- Top Header -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
         <div>
             <a href="{% url 'folder_list' %}" class="btn btn-outline-glass btn-sm mb-2">
                 <i class="fa-solid fa-arrow-left me-1"></i> Qovluqlara Qayıt
@@ -17,14 +17,17 @@
                 <p class="text-muted mb-0">{{ folder.description }}</p>
             {% endif %}
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'create_set' %}?folder={{ folder.id }}" class="btn btn-gradient-success d-inline-flex align-items-center gap-2 px-4 py-2">
+                <i class="fa-solid fa-plus fs-5"></i> Yeni modul
+            </a>
             {% if available_sets %}
                 <button type="button" class="btn btn-gradient-primary d-inline-flex align-items-center gap-2 px-4 py-2" data-bs-toggle="modal" data-bs-target="#addSetModal">
-                    <i class="fa-solid fa-plus fs-5"></i> Qovluğa dəst əlavə et
+                    <i class="fa-solid fa-folder-plus fs-5"></i> Mövcud modul əlavə et
                 </button>
             {% endif %}
             <a href="{% url 'edit_folder' folder.id %}" class="btn btn-outline-glass text-warning py-2 px-3" title="Qovluğu redaktə et">
-                <i class="fa-solid fa-pen-to-square"></i> Redaktə et
+                <i class="fa-solid fa-pen-to-square"></i>
             </a>
             <a href="{% url 'delete_folder' folder.id %}" class="btn btn-outline-glass text-danger py-2 px-3" title="Qovluğu sil">
                 <i class="fa-solid fa-trash"></i>
@@ -32,70 +35,115 @@
         </div>
     </div>
 
-    <!-- Sets inside this folder -->
-    <h4 class="fw-bold text-white mb-3">
-        <i class="fa-solid fa-layer-group text-indigo me-2"></i> Qovluqdakı Dəstlər ({{ folder_sets|length }})
-    </h4>
+    <!-- Tag Filter Bar -->
+    <div class="glass-card p-3 mb-4 folder-toolbar">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="?{% if query %}q={{ query|urlencode }}&{% endif %}sort={{ sort }}"
+               class="btn btn-sm {% if not active_tag %}btn-gradient-primary{% else %}btn-outline-glass{% endif %} tag-filter-btn">
+                <i class="fa-solid fa-layer-group me-1"></i> Hamısı
+                <span class="badge bg-dark bg-opacity-25 ms-1">{{ total_set_count }}</span>
+            </a>
+            {% for tag in folder_tags %}
+                <a href="?tag={{ tag.id }}{% if query %}&q={{ query|urlencode }}{% endif %}&sort={{ sort }}"
+                   class="btn btn-sm {% if active_tag.id == tag.id %}btn-gradient-primary{% else %}btn-outline-glass{% endif %} tag-filter-btn">
+                    #{{ tag.name }}
+                </a>
+            {% endfor %}
+            <button type="button" class="btn btn-sm btn-outline-glass text-success tag-filter-btn" data-bs-toggle="modal" data-bs-target="#createTagModal">
+                <i class="fa-solid fa-plus me-1"></i> Teq yarat
+            </button>
+            {% if folder_tags %}
+                <button type="button" class="btn btn-sm btn-outline-glass text-info tag-filter-btn" data-bs-toggle="modal" data-bs-target="#manageTagsModal">
+                    <i class="fa-solid fa-tags me-1"></i> Teqləri idarə et
+                </button>
+            {% endif %}
+        </div>
+    </div>
 
+    <!-- Search & Sort -->
+    <form method="get" class="row g-2 align-items-center mb-4 folder-toolbar">
+        {% if active_tag %}
+            <input type="hidden" name="tag" value="{{ active_tag.id }}">
+        {% endif %}
+        <div class="col-12 col-md">
+            <div class="input-group">
+                <span class="input-group-text bg-transparent border-secondary text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
+                <input type="search" name="q" value="{{ query }}" class="form-control" placeholder="Bu qovluqda axtar...">
+            </div>
+        </div>
+        <div class="col-8 col-md-3">
+            <select name="sort" class="form-select" onchange="this.form.submit()">
+                <option value="title_asc" {% if sort == 'title_asc' %}selected{% endif %}>Ad (A–Z)</option>
+                <option value="title_desc" {% if sort == 'title_desc' %}selected{% endif %}>Ad (Z–A)</option>
+                <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Ən yenilər</option>
+                <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Ən köhnələr</option>
+                <option value="cards_desc" {% if sort == 'cards_desc' %}selected{% endif %}>Kart sayı (çox–az)</option>
+                <option value="cards_asc" {% if sort == 'cards_asc' %}selected{% endif %}>Kart sayı (az–çox)</option>
+            </select>
+        </div>
+        <div class="col-4 col-md-auto">
+            <button type="submit" class="btn btn-gradient-primary w-100 px-4">Axtar</button>
+        </div>
+    </form>
+
+    <!-- Sets inside this folder -->
     {% if folder_sets %}
-        <div class="row g-4 mb-4">
+        <div class="d-flex flex-column gap-3 mb-4">
             {% for set in folder_sets %}
-            <div class="col-12 col-md-6 col-lg-4">
-                <div class="glass-card set-card h-100 d-flex flex-column p-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="badge badge-mode">
-                            <i class="fa-solid fa-cards me-1"></i> {{ set.card_count }} kart
-                        </span>
-                        
-                        <div class="d-flex align-items-center gap-2">
-                            <a href="{% url 'edit_set' set.id %}" class="btn btn-sm btn-link text-warning p-0 text-decoration-none" title="Dəsti redaktə et">
-                                <i class="fa-solid fa-pen-to-square fs-6"></i>
-                            </a>
-                            <a href="{% url 'delete_set' set.id %}" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" title="Dəsti sil">
-                                <i class="fa-solid fa-trash fs-6"></i>
-                            </a>
-                            <form method="post" action="{% url 'folder_detail' folder.id %}" class="m-0 ms-1">
-                                {% csrf_token %}
-                                <input type="hidden" name="remove_set_id" value="{{ set.id }}">
-                                <button type="submit" class="btn btn-sm btn-link text-muted p-0 text-decoration-none" title="Qovluqdan çıxar">
-                                    <i class="fa-solid fa-folder-minus fs-6"></i>
+            <div class="glass-card set-card module-row p-3 p-md-4">
+                <div class="d-flex flex-column flex-md-row justify-content-between gap-3">
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <h3 class="h5 fw-bold text-white mb-0">
+                                <a href="{% url 'study' set.id %}" class="text-white text-decoration-none">{{ set.title }}</a>
+                            </h3>
+                            <span class="badge badge-mode">
+                                <i class="fa-solid fa-cards me-1"></i> {{ set.card_count }} kart
+                            </span>
+                        </div>
+                        {% if set.description %}
+                            <p class="text-muted mb-2" style="font-size: 0.92rem;">{{ set.description|truncatewords:20 }}</p>
+                        {% endif %}
+                        <div class="d-flex flex-wrap align-items-center gap-1 mt-2">
+                            {% for tag in set.tags.all %}
+                                <span class="tag-pill">
+                                    <a href="?tag={{ tag.id }}&sort={{ sort }}" class="tag-pill-link">#{{ tag.name }}</a>
+                                    <form method="post" action="{% url 'remove_set_tag' folder.id set.id tag.id %}" class="d-inline m-0">
+                                        {% csrf_token %}
+                                        <button type="submit" class="tag-remove" title="Teqi dəstdən çıxar" aria-label="Teqi dəstdən çıxar">&times;</button>
+                                    </form>
+                                </span>
+                            {% empty %}
+                                <span class="text-muted small fst-italic">Teq təyin edilməyib.</span>
+                            {% endfor %}
+                            {% if folder_tags %}
+                                <button type="button" class="btn btn-sm btn-link text-info p-0 ms-1 text-decoration-none" data-bs-toggle="modal" data-bs-target="#setTagsModal{{ set.id }}">
+                                    <i class="fa-solid fa-plus me-1"></i>Teq əlavə et
                                 </button>
-                            </form>
+                            {% endif %}
                         </div>
                     </div>
 
-                    <h3 class="h4 fw-bold text-white mb-2">{{ set.title }}</h3>
-                    <p class="text-muted flex-grow-1 mb-3" style="font-size: 0.95rem;">
-                        {% if set.description %}
-                            {{ set.description|truncatewords:15 }}
-                        {% endif %}
-                    </p>
-
-                    <!-- Tags -->
-                    {% if set.tags.all %}
-                        <div class="d-flex flex-wrap gap-1 mb-3">
-                            {% for tag in set.tags.all %}
-                                <span class="badge bg-secondary bg-opacity-20 text-indigo border border-indigo border-opacity-30 rounded-pill" style="color: #a5b4fc;">
-                                    #{{ tag.name }}
-                                </span>
-                            {% endfor %}
-                        </div>
-                    {% endif %}
-
-                    <!-- Study Action Buttons -->
-                    <div class="d-flex flex-column gap-2 mt-auto">
-                        <a href="{% url 'study' set.id %}" class="btn btn-gradient-primary w-100 d-flex align-items-center justify-content-center gap-2">
+                    <div class="d-flex flex-wrap align-items-center align-content-start gap-2 module-actions">
+                        <a href="{% url 'study' set.id %}" class="btn btn-gradient-primary btn-sm d-inline-flex align-items-center gap-2">
                             <i class="fa-solid fa-clone"></i> Flashcard
                         </a>
-                        
-                        <div class="d-flex gap-2">
-                            <a href="{% url 'test_setup' set.id %}" class="btn btn-outline-glass flex-fill d-flex align-items-center justify-content-center gap-2 btn-sm py-2">
-                                <i class="fa-solid fa-square-check text-info"></i> Test
-                            </a>
-                            <a href="{% url 'match_mode' set.id %}" class="btn btn-outline-glass flex-fill d-flex align-items-center justify-content-center gap-2 btn-sm py-2">
-                                <i class="fa-solid fa-puzzle-piece text-warning"></i> Uyğunlaşdır
-                            </a>
-                        </div>
+                        <a href="{% url 'test_setup' set.id %}" class="btn btn-outline-glass btn-sm d-inline-flex align-items-center gap-2">
+                            <i class="fa-solid fa-square-check text-info"></i> Test
+                        </a>
+                        <a href="{% url 'edit_set' set.id %}" class="btn btn-outline-glass btn-sm" title="Dəsti redaktə et">
+                            <i class="fa-solid fa-pen-to-square text-warning"></i>
+                        </a>
+                        <a href="{% url 'manage_set_folders' set.id %}" class="btn btn-outline-glass btn-sm" title="Qovluqları dəyiş">
+                            <i class="fa-solid fa-folder-tree text-warning"></i>
+                        </a>
+                        <form method="post" action="{% url 'folder_detail' folder.id %}" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="remove_set_id" value="{{ set.id }}">
+                            <button type="submit" class="btn btn-outline-glass btn-sm text-muted" title="Qovluqdan çıxar">
+                                <i class="fa-solid fa-folder-minus"></i>
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -104,18 +152,37 @@
     {% else %}
         <!-- Empty State -->
         <div class="glass-card text-center p-5 my-4">
-            <h3 class="fw-bold mb-2">Bu qovluq hələ boşdur</h3>
-            <p class="text-muted mx-auto mb-4" style="max-width: 450px;">
-                Daha əvvəl yaratdığınız kart dəstlərindən birini bu qovluğa əlavə edin.
-            </p>
-            {% if available_sets %}
-                <button type="button" class="btn btn-gradient-primary px-4 py-2" data-bs-toggle="modal" data-bs-target="#addSetModal">
-                    <i class="fa-solid fa-plus me-2"></i> Qovluğa dəst əlavə et
-                </button>
-            {% else %}
-                <a href="{% url 'create_set' %}" class="btn btn-gradient-success px-4 py-2">
-                    <i class="fa-solid fa-plus me-2"></i> Yeni dəst
+            {% if active_tag %}
+                <h3 class="fw-bold mb-2">Bu teqlə modul tapılmadı</h3>
+                <p class="text-muted mx-auto mb-4" style="max-width: 480px;">
+                    “#{{ active_tag.name }}” teqinə uyğun modul yoxdur{% if query %} və ya axtarış nəticəsi boşdur{% endif %}.
+                </p>
+                <a href="{% url 'folder_detail' folder.id %}" class="btn btn-outline-glass px-4 py-2">
+                    <i class="fa-solid fa-list me-2"></i> Bütün modullara bax
                 </a>
+            {% elif query %}
+                <h3 class="fw-bold mb-2">Axtarışa uyğun modul tapılmadı</h3>
+                <p class="text-muted mx-auto mb-4" style="max-width: 480px;">
+                    “{{ query }}” üçün nəticə yoxdur. Axtarışı dəyişdirin və ya bütün modullara baxın.
+                </p>
+                <a href="{% url 'folder_detail' folder.id %}" class="btn btn-outline-glass px-4 py-2">
+                    <i class="fa-solid fa-list me-2"></i> Bütün modullara bax
+                </a>
+            {% else %}
+                <h3 class="fw-bold mb-2">Bu qovluq hələ boşdur</h3>
+                <p class="text-muted mx-auto mb-4" style="max-width: 480px;">
+                    Yeni modul yaradın və ya əvvəl yaratdığınız modullardan birini bu qovluğa əlavə edin.
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="{% url 'create_set' %}?folder={{ folder.id }}" class="btn btn-gradient-success px-4 py-2">
+                        <i class="fa-solid fa-plus me-2"></i> Yeni modul
+                    </a>
+                    {% if available_sets %}
+                        <button type="button" class="btn btn-gradient-primary px-4 py-2" data-bs-toggle="modal" data-bs-target="#addSetModal">
+                            <i class="fa-solid fa-folder-plus me-2"></i> Mövcud modul əlavə et
+                        </button>
+                    {% endif %}
+                </div>
             {% endif %}
         </div>
     {% endif %}
@@ -127,15 +194,15 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content glass-card border-secondary text-white p-3">
             <div class="modal-header border-secondary border-opacity-25 pb-3">
-                <h5 class="modal-title fw-bold"><i class="fa-solid fa-plus-circle text-indigo me-2"></i> Qovluğa dəst əlavə et</h5>
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-plus-circle text-indigo me-2"></i> Qovluğa modul əlavə et</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <form method="post" action="{% url 'folder_detail' folder.id %}">
                 {% csrf_token %}
                 <div class="modal-body py-3">
-                    <label class="form-label">Əlavə etmək istədiyiniz dəsti seçin:</label>
+                    <label class="form-label">Əlavə etmək istədiyiniz modulu seçin:</label>
                     <select name="add_set_id" class="form-select" required>
-                        <option value="" disabled selected>-- Dəst Seçin --</option>
+                        <option value="" disabled selected>-- Modul Seçin --</option>
                         {% for s in available_sets %}
                             <option value="{{ s.id }}">{{ s.title }} ({{ s.cards.count }} kart)</option>
                         {% endfor %}
@@ -149,5 +216,111 @@
         </div>
     </div>
 </div>
+{% endif %}
+
+<!-- Modal: Create Tag -->
+<div class="modal fade" id="createTagModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-secondary text-white p-3">
+            <div class="modal-header border-secondary border-opacity-25 pb-3">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-tag text-success me-2"></i> Yeni teq yarat</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'create_folder_tag' folder.id %}">
+                {% csrf_token %}
+                <div class="modal-body py-3">
+                    <div class="mb-3">
+                        <label class="form-label">Teqin adı *</label>
+                        <input type="text" name="name" class="form-control" maxlength="50" required placeholder="məs: A1 Sözlər">
+                    </div>
+                    {% if all_folder_sets %}
+                        <label class="form-label">Bu teqi hansı modullara təyin edək?</label>
+                        <div class="d-flex flex-column gap-2 tag-assign-list">
+                            {% for s in all_folder_sets %}
+                                <label class="form-check m-0">
+                                    <input class="form-check-input" type="checkbox" name="set_ids" value="{{ s.id }}">
+                                    <span class="form-check-label ms-2">{{ s.title }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25 pt-3">
+                    <button type="button" class="btn btn-outline-glass" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-gradient-success">Yarat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Manage Tags -->
+{% if folder_tags %}
+<div class="modal fade" id="manageTagsModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content glass-card border-secondary text-white p-3">
+            <div class="modal-header border-secondary border-opacity-25 pb-3">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-tags text-info me-2"></i> Teqləri idarə et</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-3">
+                <p class="text-muted small mb-3">Teqi yenidən adlandıra və ya silə bilərsiniz. Teq silinəndə ona bağlı modullar silinmir.</p>
+                <div class="d-flex flex-column gap-2">
+                    {% for tag in folder_tags %}
+                        <div class="tag-manage-row">
+                            <form method="post" action="{% url 'rename_folder_tag' folder.id tag.id %}" class="d-flex gap-2 flex-grow-1">
+                                {% csrf_token %}
+                                <input type="text" name="name" value="{{ tag.name }}" class="form-control form-control-sm" maxlength="50" required>
+                                <button type="submit" class="btn btn-sm btn-outline-glass text-warning" title="Adı yenilə">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'delete_folder_tag' folder.id tag.id %}" class="m-0" onsubmit="return confirm('“#{{ tag.name }}” teqi silinsin? Modullar silinməyəcək.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-glass text-danger" title="Teqi sil">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Modals: Manage tags on a set -->
+{% if folder_tags %}
+    {% for set in folder_sets %}
+    <div class="modal fade" id="setTagsModal{{ set.id }}" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content glass-card border-secondary text-white p-3">
+                <div class="modal-header border-secondary border-opacity-25 pb-3">
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-tags text-info me-2"></i> {{ set.title }}</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="post" action="{% url 'update_set_tags' folder.id set.id %}">
+                    {% csrf_token %}
+                    <div class="modal-body py-3">
+                        <p class="text-muted small mb-3">Bu modula təyin etmək istədiyiniz teqləri seçin.</p>
+                        <div class="d-flex flex-column gap-2 tag-assign-list">
+                            {% for tag in folder_tags %}
+                                <label class="form-check m-0">
+                                    <input class="form-check-input" type="checkbox" name="tag_ids" value="{{ tag.id }}" {% if tag in set.tags.all %}checked{% endif %}>
+                                    <span class="form-check-label ms-2">#{{ tag.name }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="modal-footer border-secondary border-opacity-25 pt-3">
+                        <button type="button" class="btn btn-outline-glass" data-bs-dismiss="modal">Ləğv et</button>
+                        <button type="submit" class="btn btn-gradient-primary">Yadda saxla</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
 {% endif %}
 {% endblock %}

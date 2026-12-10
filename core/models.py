@@ -78,6 +78,18 @@ class Tag(models.Model):
     def __str__(self):
         return f"#{self.name}"
 
+    @classmethod
+    def find_or_create(cls, raw_name):
+        """Teqi böyük/kiçik hərf fərqinə dözümlü şəkildə tapır və ya yaradır."""
+        name = ' '.join((raw_name or '').strip().lstrip('#').split())
+        if not name:
+            return None
+        name = name[:50]
+        tag = cls.objects.filter(name__iexact=name).first()
+        if tag:
+            return tag
+        return cls.objects.create(name=name)
+
 
 class Set(models.Model):
     """Kart dəsti"""
@@ -159,6 +171,7 @@ class Folder(models.Model):
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     sets = models.ManyToManyField(Set, blank=True, related_name='folders')
+    tags = models.ManyToManyField(Tag, blank=True, related_name='folders')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

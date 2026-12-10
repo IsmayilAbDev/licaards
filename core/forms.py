@@ -90,12 +90,13 @@ class SetForm(forms.ModelForm):
 
     def _save_tags(self, set_obj):
         tags_str = self.cleaned_data.get('tags_input', '')
-        tag_names = [t.strip().lower().lstrip('#') for t in tags_str.split(',') if t.strip()]
+        tag_names = [t.strip() for t in tags_str.split(',') if t.strip()]
 
         set_obj.tags.clear()
         for name in tag_names:
-            tag, _ = Tag.objects.get_or_create(name=name)
-            set_obj.tags.add(tag)
+            tag = Tag.find_or_create(name)
+            if tag:
+                set_obj.tags.add(tag)
 
 
 class FolderForm(forms.ModelForm):

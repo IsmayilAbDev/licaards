@@ -321,6 +321,11 @@ def home(request):
 @login_required
 def create_set(request):
     """Yeni kart dəsti və kartlar yaratmaq"""
+    folder = None
+    folder_id = request.GET.get('folder') or request.POST.get('folder')
+    if folder_id:
+        folder = Folder.objects.filter(id=folder_id, user=request.user).first()
+
     if request.method == 'POST':
         form = SetForm(request.POST)
         formset = CardFormSet(request.POST, request.FILES)
@@ -331,6 +336,12 @@ def create_set(request):
             form.save_m2m()
             formset.instance = set_obj
             formset.save()
+            if folder:
+                folder.sets.add(set_obj)
+                set_tags = list(set_obj.tags.all())
+                if set_tags:
+                    folder.tags.add(*set_tags)
+                return redirect('folder_detail', folder_id=folder.id)
             return redirect('study', set_id=set_obj.id)
     else:
         form = SetForm(initial={'language': _profile(request.user).language})
@@ -339,7 +350,8 @@ def create_set(request):
     return render(request, 'core/set_form.html', {
         'form': form,
         'formset': formset,
-        'title': 'Yeni dəst yarat'
+        'folder': folder,
+        'title': 'Yeni dəst yarat' + (f' — {folder.title}' if folder else '')
     })
 
 
@@ -435,6 +447,9 @@ def manage_set_folders(request, set_id):
         for folder in user_folders:
             if str(folder.id) in selected_folder_ids:
                 folder.sets.add(set_obj)
+                set_tags = list(set_obj.tags.all())
+                if set_tags:
+                    folder.tags.add(*set_tags)
             else:
                 folder.sets.remove(set_obj)
         
@@ -485,20 +500,152 @@ def folder_detail(request, folder_id):
         if add_set_id:
             set_to_add = get_object_or_404(Set, id=add_set_id, user=request.user)
             folder.sets.add(set_to_add)
+            set_tags = list(set_to_add.tags.all())
+            if set_tags:
+                folder.tags.add(*set_tags)
         elif remove_set_id:
             set_to_remove = get_object_or_404(Set, id=remove_set_id, user=request.user)
             folder.sets.remove(set_to_remove)
             
         return redirect('folder_detail', folder_id=folder.id)
 
-    folder_sets = folder.sets.annotate(card_count=Count('cards')).prefetch_related('tags')
-    available_sets = Set.objects.filter(user=request.user).exclude(id__in=folder_sets.values_list('id', flat=True))
+    # Mövcud dəstlərin teqlərini qovluğun teq kolleksiyasına daxil et.
+    folder_tags = list(folder.tags.order_by('name'))
+    linked_tag_ids = {
+        tag_id for tag_id in folder.sets.values_list('tags__id', flat=True) if tag_id
+    }
+    missing_tag_ids = linked_tag_ids - {tag.id for tag in folder_tags}
+    if missing_tag_ids:
+        folder.tags.add(*missing_tag_ids)
+        folder_tags = list(folder.tags.order_by('name'))
+
+    active_tag = None
+    tag_param = (request.GET.get('tag') or '').strip()
+    if tag_param.isdigit():
+        active_tag = folder.tags.filter(id=tag_param).first()
+
+    query = (request.GET.get('q') or '').strip()
+    sort = (request.GET.get('sort') or 'title_asc').strip()
+
+    folder_sets_qs = folder.sets.annotate(card_count=Count('cards', distinct=True))
+    if active_tag:
+        folder_sets_qs = folder_sets_qs.filter(tags=active_tag)
+    if query:
+        folder_sets_qs = folder_sets_qs.filter(
+            Q(title__icontains=query) | Q(description__icontains=query)
+        )
+
+    sort_map = {
+        'title_asc': ('title', 'id'),
+        'title_desc': ('-title', '-id'),
+        'newest': ('-created_at', '-id'),
+        'oldest': ('created_at', 'id'),
+        'cards_desc': ('-card_count', 'title'),
+        'cards_asc': ('card_count', 'title'),
+    }
+    folder_sets = list(
+        folder_sets_qs.order_by(*sort_map.get(sort, sort_map['title_asc']))
+        .prefetch_related('tags')
+    )
+
+    available_sets = Set.objects.filter(user=request.user).exclude(
+        id__in=folder.sets.values_list('id', flat=True)
+    )
 
     return render(request, 'core/folder_detail.html', {
         'folder': folder,
         'folder_sets': folder_sets,
-        'available_sets': available_sets
+        'all_folder_sets': folder.sets.order_by('title'),
+        'available_sets': available_sets,
+        'folder_tags': folder_tags,
+        'active_tag': active_tag,
+        'query': query,
+        'sort': sort if sort in sort_map else 'title_asc',
+        'total_set_count': folder.sets.count(),
     })
+
+@login_required
+@require_POST
+def create_folder_tag(request, folder_id):
+    """Qovluqda yeni teq yarat və istəyə bağlı dəstlərə təyin et."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    tag = Tag.find_or_create(request.POST.get('name'))
+    if tag:
+        folder.tags.add(tag)
+        for set_obj in folder.sets.filter(id__in=request.POST.getlist('set_ids')):
+            set_obj.tags.add(tag)
+        return redirect(f"{reverse('folder_detail', args=[folder.id])}?tag={tag.id}")
+    return redirect('folder_detail', folder_id=folder.id)
+
+
+@login_required
+@require_POST
+def rename_folder_tag(request, folder_id, tag_id):
+    """Qovluqdakı teqi adlandır; eyni ad varsa teqləri birləşdir."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    tag = get_object_or_404(Tag, id=tag_id, folders=folder)
+
+    name = ' '.join((request.POST.get('name') or '').strip().lstrip('#').split())[:50]
+    if name:
+        existing = Tag.objects.filter(name__iexact=name).exclude(id=tag.id).first()
+        if existing:
+            folder.tags.add(existing)
+            for set_obj in folder.sets.filter(tags=tag):
+                set_obj.tags.add(existing)
+                set_obj.tags.remove(tag)
+            folder.tags.remove(tag)
+            if not tag.folders.exists() and not tag.sets.exists():
+                tag.delete()
+        else:
+            tag.name = name
+            tag.save(update_fields=['name'])
+
+    return redirect('folder_detail', folder_id=folder.id)
+
+
+@login_required
+@require_POST
+def delete_folder_tag(request, folder_id, tag_id):
+    """Teqi qovluqdan və qovluqdakı dəstlərdən çıxar; dəstlər silinmir."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    tag = get_object_or_404(Tag, id=tag_id, folders=folder)
+
+    for set_obj in folder.sets.filter(tags=tag):
+        set_obj.tags.remove(tag)
+    folder.tags.remove(tag)
+    if not tag.folders.exists() and not tag.sets.exists():
+        tag.delete()
+
+    return redirect('folder_detail', folder_id=folder.id)
+
+
+@login_required
+@require_POST
+def update_set_tags(request, folder_id, set_id):
+    """Dəstin qovluq daxilindəki teqlərini seçilmiş siyahı ilə əvəz et."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    set_obj = get_object_or_404(Set, id=set_id, user=request.user, folders=folder)
+    selected_ids = [int(value) for value in request.POST.getlist('tag_ids') if value.isdigit()]
+
+    set_tags = list(set_obj.tags.all())
+    if set_tags:
+        folder.tags.add(*set_tags)
+    set_obj.tags.remove(*folder.tags.exclude(id__in=selected_ids))
+    set_obj.tags.add(*folder.tags.filter(id__in=selected_ids))
+
+    return redirect('folder_detail', folder_id=folder.id)
+
+
+@login_required
+@require_POST
+def remove_set_tag(request, folder_id, set_id, tag_id):
+    """Bir teqi dəstdən çıxar (teq və dəst qalır)."""
+    folder = get_object_or_404(Folder, id=folder_id, user=request.user)
+    set_obj = get_object_or_404(Set, id=set_id, user=request.user, folders=folder)
+    tag = get_object_or_404(Tag, id=tag_id, folders=folder)
+    set_obj.tags.remove(tag)
+    return redirect('folder_detail', folder_id=folder.id)
+
 
 @login_required
 def edit_folder(request, folder_id):
