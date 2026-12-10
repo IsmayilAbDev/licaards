@@ -1642,3 +1642,14 @@ body.is-swiping-card * {
         cursor: grab;
     }
 }
+
+/* Rating buttons: no lingering mobile tap highlight/focus overlay */
+#rate-known-btn,
+#rate-again-btn {
+    -webkit-tap-highlight-color: transparent;
+}
+#rate-known-btn:focus:not(:focus-visible),
+#rate-again-btn:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}

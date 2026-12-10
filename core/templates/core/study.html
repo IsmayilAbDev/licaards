@@ -720,10 +720,16 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     if (rateKnownBtn) {
-        rateKnownBtn.addEventListener('click', function () { recordProgress(true, true); });
+        rateKnownBtn.addEventListener('click', function () {
+            rateKnownBtn.blur();
+            recordProgress(true, true);
+        });
     }
     if (rateAgainBtn) {
-        rateAgainBtn.addEventListener('click', function () { recordProgress(false, false); });
+        rateAgainBtn.addEventListener('click', function () {
+            rateAgainBtn.blur();
+            recordProgress(false, false);
+        });
     }
 
     // ── Ulduz (favori) ────────────────────────────────────────────────
