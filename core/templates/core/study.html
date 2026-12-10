@@ -3,6 +3,11 @@
 {% block title %}{{ scope_title|default:set.title }} - Flashcards · LI Caards{% endblock %}
 
 {% block extra_css %}
+<style>
+    html, body, .li-shell, .li-shell-main {
+        overflow-x: hidden;
+    }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -1208,11 +1213,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 swipeHorizontal = true;
             }
 
+            event.preventDefault();
             const offset = Math.max(-170, Math.min(170, deltaX));
             flashcardScene.style.transition = 'none';
             flashcardScene.style.transform = 'translateX(' + offset + 'px) rotateZ(' + (offset * 0.012) + 'deg)';
             flashcardScene.style.opacity = String(Math.max(0.65, 1 - Math.abs(offset) / 520));
-        }, { passive: true });
+        }, { passive: false });
 
         flashcardScene.addEventListener('touchend', function (event) {
             if (!swipeActive) return;
