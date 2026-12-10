@@ -218,6 +218,23 @@ class CardProgress(models.Model):
         return round((self.correct_count / self.attempts) * 100)
 
 
+class StudyPosition(models.Model):
+    """İstifadəçinin hansı modul/qovluqda hansı kartda qaldığını saxlayır."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='study_positions')
+    scope_key = models.CharField(max_length=120)
+    card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name='study_positions')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('user', 'scope_key')]
+        indexes = [
+            models.Index(fields=['user', 'scope_key']),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} · {self.scope_key} · {self.card_id}"
+
+
 class StudyEvent(models.Model):
     """Hər cavab/öyrənmə hadisəsi — gündəlik hədəf, streak və statistika üçün."""
     MODE_CHOICES = [

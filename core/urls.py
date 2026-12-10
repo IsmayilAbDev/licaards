@@ -20,6 +20,7 @@ urlpatterns = [
     path('sets/<int:set_id>/match/', views.match_mode, name='match_mode'),
     path('api/check-answer/', views.check_answer, name='check_answer'),
     path('api/cards/star/', views.toggle_star, name='toggle_star'),
+    path('api/study/position/', views.save_study_position, name='save_study_position'),
 
     # Statistika və profil
     path('stats/', views.statistics, name='statistics'),

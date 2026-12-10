@@ -309,6 +309,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const CSRF_TOKEN = "{{ csrf_token }}";
     const TTS_LANG = "{{ tts_lang|escapejs }}";
     const MODE = 'study';
+    const STUDY_POSITION_URL = "{% url 'save_study_position' %}";
+    const STUDY_SCOPE = "{{ study_scope|escapejs }}";
+    const RESUME_CARD_ID = {{ resume_card_id|default:"null" }};
     {% if folder %}
     const QUICK_EDIT_URL_BASE = "";
     {% else %}
@@ -393,6 +396,56 @@ document.addEventListener('DOMContentLoaded', function() {
     function currentCard() {
         return deck[currentIndex] || null;
     }
+
+    let positionSaveTimer = null;
+
+    function sendStudyPosition(cardId) {
+        if (!STUDY_SCOPE) return;
+        const params = new URLSearchParams({
+            scope: STUDY_SCOPE,
+            csrfmiddlewaretoken: CSRF_TOKEN
+        });
+        if (cardId) params.set('card_id', String(cardId));
+
+        if (navigator.sendBeacon) {
+            const blob = new Blob([params.toString()], {
+                type: 'application/x-www-form-urlencoded'
+            });
+            navigator.sendBeacon(STUDY_POSITION_URL, blob);
+            return;
+        }
+        fetch(STUDY_POSITION_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString(),
+            keepalive: true
+        }).catch(function () {});
+    }
+
+    function queueStudyPositionSave() {
+        const card = currentCard();
+        if (!card) return;
+        clearTimeout(positionSaveTimer);
+        positionSaveTimer = setTimeout(function () {
+            sendStudyPosition(card.id);
+        }, 350);
+    }
+
+    function clearStudyPosition() {
+        clearTimeout(positionSaveTimer);
+        sendStudyPosition(null);
+    }
+
+    window.addEventListener('pagehide', function () {
+        const card = currentCard();
+        if (card) sendStudyPosition(card.id);
+    });
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+            const card = currentCard();
+            if (card) sendStudyPosition(card.id);
+        }
+    });
 
     function updateMastery(card) {
         var mastery = Math.max(0, Math.min(100, card.mastery || 0));
@@ -633,6 +686,7 @@ document.addEventListener('DOMContentLoaded', function() {
             completionScreen.classList.remove('d-none');
             if (studyRating) studyRating.classList.add('d-none');
             if (masteryLine) masteryLine.classList.add('d-none');
+            clearStudyPosition();
             updateCompletion();
             return;
         }
@@ -675,6 +729,7 @@ document.addEventListener('DOMContentLoaded', function() {
         counterText.textContent = `${currentIndex + 1} / ${deck.length}`;
         const pct = ((currentIndex + 1) / deck.length) * 100;
         progressFill.style.width = `${pct}%`;
+        queueStudyPositionSave();
     }
 
     function toggleFlip() {
@@ -1280,7 +1335,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     flashcard.addEventListener('transitionend', function () { scheduleRefit(); });
 
-    // Init first card
+    // Init first card / qaldığı yerdən davam et
+    if (RESUME_CARD_ID) {
+        const resumeIndex = deck.findIndex(function (card) { return card.id === RESUME_CARD_ID; });
+        if (resumeIndex >= 0) currentIndex = resumeIndex;
+    }
     syncFilterButtons();
     updateCard();
 });

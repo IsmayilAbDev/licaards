@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Set, Folder, Tag, Card
+from .models import Set, Folder, Tag, Card, StudyPosition
 
 
 class FolderTagManagementTests(TestCase):
@@ -161,3 +161,43 @@ class FolderTagManagementTests(TestCase):
         for url in urls:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200, url)
+
+    def test_study_position_is_saved_and_resumed(self):
+        response = self.client.post(
+            reverse('save_study_position'),
+            {'scope': f'set:{self.set_a1.id}', 'card_id': self.card_a1.id},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(StudyPosition.objects.filter(
+            user=self.user,
+            scope_key=f'set:{self.set_a1.id}',
+            card=self.card_a1,
+        ).exists())
+
+        page = self.client.get(reverse('study', args=[self.set_a1.id]))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['resume_card_id'], self.card_a1.id)
+
+    def test_study_position_clears_when_empty_card_is_sent(self):
+        StudyPosition.objects.create(
+            user=self.user,
+            scope_key=f'set:{self.set_a1.id}',
+            card=self.card_a1,
+        )
+        response = self.client.post(
+            reverse('save_study_position'),
+            {'scope': f'set:{self.set_a1.id}'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(StudyPosition.objects.filter(
+            user=self.user, scope_key=f'set:{self.set_a1.id}'
+        ).exists())
+
+    def test_folder_study_position_is_resumed(self):
+        self.client.post(
+            reverse('save_study_position'),
+            {'scope': f'folder:{self.folder.id}', 'card_id': self.card_a2.id},
+        )
+        page = self.client.get(reverse('folder_study', args=[self.folder.id]))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['resume_card_id'], self.card_a2.id)

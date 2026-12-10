@@ -18,7 +18,7 @@ from django.utils.safestring import mark_safe
 from django.utils.http import urlencode
 from django.views.decorators.http import require_POST, require_http_methods
 from .models import (Set, Card, Folder, Tag, UserProfile, CardProgress,
-                     StudyEvent, register_study_event, LANGUAGE_CHOICES, THEME_CHOICES)
+                     StudyPosition, StudyEvent, register_study_event, LANGUAGE_CHOICES, THEME_CHOICES)
 from .forms import SetForm, CardForm, CardFormSet, FolderForm, UserProfileForm, RegisterForm
 from .translation import TranslationError, translate_batch
 from .templatetags.li_extras import strip_rich_markup
@@ -799,6 +799,15 @@ def folder_study(request, folder_id):
     avg_mastery = round(
         sum(item['mastery'] for item in cards_data) / len(cards_data)
     ) if cards_data else 0
+    scope_key = f'folder:{folder.id}' + (f':tag:{tag.id}' if tag else '')
+    position = StudyPosition.objects.filter(
+        user=request.user, scope_key=scope_key
+    ).first()
+    resume_card_id = (
+        position.card_id
+        if position and any(card.id == position.card_id for card in cards)
+        else None
+    )
 
     context = {
         'folder': folder,
@@ -811,6 +820,8 @@ def folder_study(request, folder_id):
         'daily': daily,
         'avg_mastery': avg_mastery,
         'tts_lang': _tts_lang(sets[0] if sets else None, profile),
+        'study_scope': scope_key,
+        'resume_card_id': resume_card_id,
     }
     context.update(_folder_mode_urls(folder, tag))
     return render(request, 'core/study.html', context)
@@ -1107,6 +1118,14 @@ def study(request, set_id):
     profile = _profile(request.user)
     daily = _today_stats(request.user, profile)
     avg_mastery = round(sum(item['mastery'] for item in cards_data) / len(cards_data)) if cards_data else 0
+    position = StudyPosition.objects.filter(
+        user=request.user, scope_key=f'set:{set_obj.id}'
+    ).first()
+    resume_card_id = (
+        position.card_id
+        if position and any(card.id == position.card_id for card in cards)
+        else None
+    )
 
     return render(request, 'core/study.html', {
         'set': set_obj,
@@ -1117,6 +1136,8 @@ def study(request, set_id):
         'daily': daily,
         'avg_mastery': avg_mastery,
         'tts_lang': _tts_lang(set_obj, profile),
+        'study_scope': f'set:{set_obj.id}',
+        'resume_card_id': resume_card_id,
         'study_url': reverse('study', args=[set_obj.id]),
         'test_url': reverse('test_setup', args=[set_obj.id]),
         'match_url': reverse('match_mode', args=[set_obj.id]),
@@ -1124,6 +1145,31 @@ def study(request, set_id):
         'back_url': reverse('home'),
         'back_label': 'Bütün dəstlər',
     })
+
+
+@login_required
+@require_POST
+def save_study_position(request):
+    """İstifadəçinin kartda qaldığı yeri yadda saxlayır və ya təmizləyir."""
+    scope_key = (request.POST.get('scope') or '').strip()[:120]
+    if not scope_key.startswith(('set:', 'folder:')):
+        return JsonResponse({'ok': False, 'error': 'Yanlış scope'}, status=400)
+
+    card_id = (request.POST.get('card_id') or '').strip()
+    if not card_id:
+        StudyPosition.objects.filter(user=request.user, scope_key=scope_key).delete()
+        return JsonResponse({'ok': True})
+
+    card = Card.objects.filter(id=card_id, set__user=request.user).first()
+    if card is None:
+        return JsonResponse({'ok': False, 'error': 'Kart tapılmadı'}, status=404)
+
+    StudyPosition.objects.update_or_create(
+        user=request.user,
+        scope_key=scope_key,
+        defaults={'card': card},
+    )
+    return JsonResponse({'ok': True})
 
 
 @login_required
