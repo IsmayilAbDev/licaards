@@ -1031,45 +1031,106 @@ document.addEventListener('DOMContentLoaded', function() {
     if (flashcardScene) {
         let swipeStartX = 0;
         let swipeStartY = 0;
-        let swipeLastX = 0;
         let swipeActive = false;
+        let swipeHorizontal = false;
+        let swipeAnimating = false;
+
+        function clearSwipeStyles(animate) {
+            flashcardScene.style.transition = animate
+                ? 'transform 0.2s ease, opacity 0.2s ease'
+                : 'none';
+            flashcardScene.style.transform = '';
+            flashcardScene.style.opacity = '';
+        }
+
+        function animateCardChange(direction, changeCard) {
+            if (swipeAnimating) return;
+            swipeAnimating = true;
+            const distance = Math.max(flashcardScene.offsetWidth * 0.85, 300);
+            flashcardScene.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+            flashcardScene.style.transform = 'translateX(' + (direction * distance) + 'px) rotateZ(' + (direction * 3) + 'deg)';
+            flashcardScene.style.opacity = '0';
+
+            setTimeout(function () {
+                changeCard();
+                flashcardScene.style.transition = 'none';
+                flashcardScene.style.transform = 'translateX(' + (-direction * distance * 0.35) + 'px)';
+                flashcardScene.style.opacity = '0';
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () {
+                        flashcardScene.style.transition = 'transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.24s ease';
+                        flashcardScene.style.transform = '';
+                        flashcardScene.style.opacity = '';
+                        setTimeout(function () {
+                            swipeAnimating = false;
+                            clearSwipeStyles(false);
+                        }, 260);
+                    });
+                });
+            }, 190);
+        }
 
         flashcardScene.addEventListener('touchstart', function (event) {
-            if (event.touches.length !== 1) return;
+            if (event.touches.length !== 1 || swipeAnimating) return;
             if (event.target.closest('button, a, input, textarea, select')) return;
             if (quickEditModalEl && quickEditModalEl.classList.contains('show')) return;
             const touch = event.touches[0];
             swipeStartX = touch.clientX;
             swipeStartY = touch.clientY;
-            swipeLastX = touch.clientX;
             swipeActive = true;
+            swipeHorizontal = false;
         }, { passive: true });
 
         flashcardScene.addEventListener('touchmove', function (event) {
             if (!swipeActive || event.touches.length !== 1) return;
-            swipeLastX = event.touches[0].clientX;
+            const touch = event.touches[0];
+            const deltaX = touch.clientX - swipeStartX;
+            const deltaY = touch.clientY - swipeStartY;
+
+            if (!swipeHorizontal) {
+                if (Math.abs(deltaX) < 8) return;
+                if (Math.abs(deltaX) <= Math.abs(deltaY)) return;
+                swipeHorizontal = true;
+            }
+
+            const offset = Math.max(-170, Math.min(170, deltaX));
+            flashcardScene.style.transition = 'none';
+            flashcardScene.style.transform = 'translateX(' + offset + 'px) rotateZ(' + (offset * 0.012) + 'deg)';
+            flashcardScene.style.opacity = String(Math.max(0.65, 1 - Math.abs(offset) / 520));
         }, { passive: true });
 
         flashcardScene.addEventListener('touchend', function (event) {
             if (!swipeActive) return;
             swipeActive = false;
             const touch = event.changedTouches[0];
-            if (!touch) return;
+            if (!touch) {
+                clearSwipeStyles(true);
+                return;
+            }
 
             const deltaX = touch.clientX - swipeStartX;
             const deltaY = touch.clientY - swipeStartY;
-            const horizontal = Math.abs(deltaX) >= 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.3;
-            if (!horizontal) return;
+            const horizontal = swipeHorizontal || (
+                Math.abs(deltaX) >= 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.3
+            );
+
+            if (!horizontal) {
+                clearSwipeStyles(true);
+                return;
+            }
 
             if (deltaX < 0) {
-                nextBtn.click();
+                animateCardChange(-1, function () { nextBtn.click(); });
+            } else if (currentIndex > 0) {
+                animateCardChange(1, function () { prevBtn.click(); });
             } else {
-                prevBtn.click();
+                clearSwipeStyles(true);
             }
         }, { passive: true });
 
         flashcardScene.addEventListener('touchcancel', function () {
             swipeActive = false;
+            clearSwipeStyles(true);
         }, { passive: true });
     }
 

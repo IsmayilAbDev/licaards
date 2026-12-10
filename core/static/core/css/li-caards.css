@@ -1622,3 +1622,9 @@ a {
         right: 0.7rem;
     }
 }
+
+/* Mobile swipe transition */
+.flashcard-scene {
+    will-change: transform, opacity;
+    touch-action: pan-y;
+}
