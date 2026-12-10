@@ -1239,6 +1239,9 @@ hr.border-secondary { border-color: var(--li-line) !important; opacity: 1 !impor
 @media (max-width: 575.98px) {
     .flashcard-scene { height: 340px; }
     .flashcard-front, .flashcard-back { padding: 1.6rem 1.2rem; }
+    .flashcard-front .card-image,
+    .flashcard-back .card-image { max-height: 200px; }
+    .card-image-preview img { width: 80px; height: 80px; }
     .hint-chip { display: none; }
     .card-term-text { font-size: 1.7rem; }
     .card-def-text { font-size: 1.35rem; }
@@ -1714,7 +1717,7 @@ h5 .badge[style*="background"] {
 .card-image {
     display: block;
     max-width: 100%;
-    max-height: 190px;
+    max-height: 240px;
     margin: 0 auto 0.9rem;
     border-radius: 14px;
     border: 1px solid var(--li-line-strong);
@@ -1723,7 +1726,7 @@ h5 .badge[style*="background"] {
 }
 .card-image.small { max-height: 140px; }
 .flashcard-front .card-image,
-.flashcard-back .card-image { max-height: 150px; }
+.flashcard-back .card-image { max-height: 260px; }
 .card-image-preview {
     display: flex;
     align-items: center;
@@ -1733,9 +1736,9 @@ h5 .badge[style*="background"] {
     color: var(--li-muted);
 }
 .card-image-preview img {
-    width: 54px;
-    height: 54px;
-    border-radius: 10px;
+    width: 96px;
+    height: 96px;
+    border-radius: 12px;
     object-fit: cover;
     border: 1px solid var(--li-line-strong);
 }

@@ -1124,7 +1124,7 @@ a {
 /* ---------- Quiz / written ---------- */
 
 .question-image {
-    max-height: 190px;
+    max-height: 240px;
     border-radius: 12px;
     border: 1px solid var(--li-line-strong);
     object-fit: contain;
