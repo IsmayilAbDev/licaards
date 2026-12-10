@@ -1653,3 +1653,31 @@ body.is-swiping-card * {
     outline: none;
     box-shadow: none;
 }
+
+/* Touch devices: stop sticky :hover/focus effects on rating buttons */
+@media (hover: none), (pointer: coarse) {
+    #rate-known-btn,
+    #rate-again-btn {
+        -webkit-tap-highlight-color: transparent;
+    }
+    #rate-known-btn:hover,
+    #rate-again-btn:hover,
+    #rate-known-btn:focus,
+    #rate-again-btn:focus {
+        transform: none;
+        box-shadow: none;
+        outline: none;
+    }
+    #rate-known-btn:hover,
+    #rate-known-btn:focus {
+        background: transparent;
+        border-color: #3CCFCF;
+        color: #3CCFCF !important;
+    }
+    #rate-again-btn:hover,
+    #rate-again-btn:focus {
+        background: transparent;
+        border-color: var(--li-line-strong);
+        color: var(--li-text) !important;
+    }
+}

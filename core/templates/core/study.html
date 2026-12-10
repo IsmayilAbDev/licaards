@@ -708,6 +708,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const card = currentCard();
         if (!card || progressLocked) return;
         progressLocked = true;
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
 
         if (correct) {
             unknownCards = unknownCards.filter(function (item) { return item.id !== card.id; });
