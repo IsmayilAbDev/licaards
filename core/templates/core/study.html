@@ -199,8 +199,11 @@
                 </div>
             </div>
             <h2 class="fw-bold mb-2">Tamamlandı</h2>
-            <p class="text-muted mb-4">Bütün kartları tamamladınız. İndi biliklərinizi test rejimində yoxlaya bilərsiniz!</p>
-            <div class="d-flex justify-content-center gap-3">
+            <p class="text-muted mb-4" id="completion-message">Bütün kartları tamamladınız. İndi biliklərinizi test rejimində yoxlaya bilərsiniz!</p>
+            <div class="d-flex flex-wrap justify-content-center gap-3">
+                <button type="button" id="repeat-unknown-btn" class="btn btn-gradient-primary px-4 d-none">
+                    <i class="fa-solid fa-rotate-left me-2"></i> Bilmədiklərimi təkrar et (<span id="repeat-unknown-count">0</span>)
+                </button>
                 <button type="button" id="restart-btn" class="btn btn-outline-glass px-4">
                     <i class="fa-solid fa-rotate-right me-2"></i> Yenidən Başla
                 </button>
@@ -314,6 +317,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let deck = allCards.slice();   // cari (süzülmüş) kart siyahısı
     let starredOnly = false;       // "Yalnız ulduzlu" filtri
+    let unknownCards = [];         // "Təkrar lazımdır" deyilən kartlar
     let currentIndex = 0;
     let isFlipped = false;
 
@@ -367,6 +371,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const shuffleBtn = document.getElementById('shuffle-btn');
     const completionScreen = document.getElementById('completion-screen');
     const restartBtn = document.getElementById('restart-btn');
+    const repeatUnknownBtn = document.getElementById('repeat-unknown-btn');
+    const repeatUnknownCount = document.getElementById('repeat-unknown-count');
+    const completionMessage = document.getElementById('completion-message');
+    const defaultCompletionMessage = completionMessage ? completionMessage.textContent : '';
 
     const starredEmpty = document.getElementById('starred-empty');
     const starredEmptyAllBtn = document.getElementById('starred-empty-all-btn');
@@ -430,8 +438,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function buildDeck() {
         deck = allCards.filter(function(c) { return starredOnly ? c.starred : true; });
+        unknownCards = [];
         currentIndex = 0;
         updateCard();
+    }
+
+    function updateCompletion() {
+        const count = unknownCards.length;
+        if (repeatUnknownBtn) repeatUnknownBtn.classList.toggle('d-none', count === 0);
+        if (repeatUnknownCount) repeatUnknownCount.textContent = count;
+        if (completionMessage) {
+            completionMessage.textContent = count > 0
+                ? 'Bütün kartları bitirdiniz. ' + count + ' kartı hələ bilmirsiniz — onları təkrar edə bilərsiniz.'
+                : defaultCompletionMessage;
+        }
     }
 
     // ── Mətnin kart ölçüsünə uyğunlaşdırılması ──────────────────────
@@ -613,6 +633,7 @@ document.addEventListener('DOMContentLoaded', function() {
             completionScreen.classList.remove('d-none');
             if (studyRating) studyRating.classList.add('d-none');
             if (masteryLine) masteryLine.classList.add('d-none');
+            updateCompletion();
             return;
         }
 
@@ -688,6 +709,13 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!card || progressLocked) return;
         progressLocked = true;
 
+        if (correct) {
+            unknownCards = unknownCards.filter(function (item) { return item.id !== card.id; });
+        } else if (!unknownCards.some(function (item) { return item.id === card.id; })) {
+            unknownCards.push(card);
+        }
+        updateCompletion();
+
         fetch(PROGRESS_URL, {
             method: 'POST',
             headers: {
@@ -728,7 +756,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (rateAgainBtn) {
         rateAgainBtn.addEventListener('click', function () {
             rateAgainBtn.blur();
-            recordProgress(false, false);
+            recordProgress(false, true);
         });
     }
 
@@ -1014,11 +1042,20 @@ document.addEventListener('DOMContentLoaded', function() {
         updateCard();
     });
 
-    // Restart
-    if (restartBtn) {
-        restartBtn.addEventListener('click', function() {
+    // Restart / repeat unknown cards
+    if (repeatUnknownBtn) {
+        repeatUnknownBtn.addEventListener('click', function () {
+            const unknownIds = new Set(unknownCards.map(function (card) { return card.id; }));
+            const repeatDeck = allCards.filter(function (card) { return unknownIds.has(card.id); });
+            if (!repeatDeck.length) return;
+            deck = repeatDeck;
             currentIndex = 0;
             updateCard();
+        });
+    }
+    if (restartBtn) {
+        restartBtn.addEventListener('click', function() {
+            buildDeck();
         });
     }
 
