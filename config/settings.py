@@ -151,6 +151,10 @@ else:
         }
     }
 
+# Böyük dəstlərin redaktə formu çoxlu kart sahəsi göndərir.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 20000
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
