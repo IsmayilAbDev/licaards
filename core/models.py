@@ -111,7 +111,7 @@ class Set(models.Model):
 class Card(models.Model):
     """Kart (söz - tərif)"""
     set = models.ForeignKey(Set, on_delete=models.CASCADE, related_name='cards')
-    term = models.CharField(max_length=500)
+    term = models.CharField(max_length=1000)
     definition = models.TextField()
     accepted_answers = models.TextField(
         blank=True,
