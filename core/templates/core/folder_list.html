@@ -7,8 +7,7 @@
     <!-- Header Section -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
-            <h1 class="fw-bold mb-1"><i class="fa-solid fa-folder-open text-warning me-2"></i> Qovluqlarım</h1>
-            <p class="text-muted mb-0">Kart dəstlərinizi fənlər və ya mövzular üzrə qruplaşdırın.</p>
+            <h1 class="fw-bold mb-0"><i class="fa-solid fa-folder-open text-warning me-2"></i> Qovluqlarım</h1>
         </div>
         <div>
             <button type="button" class="btn btn-gradient-success d-inline-flex align-items-center gap-2 px-4 py-2" data-bs-toggle="modal" data-bs-target="#createFolderModal">
@@ -52,13 +51,11 @@
                         <i class="fa-solid fa-folder text-warning me-2"></i> {{ folder.title }}
                     </h3>
 
-                    <p class="text-muted flex-grow-1 mb-4" style="font-size: 0.95rem;">
-                        {% if folder.description %}
+                    {% if folder.description %}
+                        <p class="text-muted flex-grow-1 mb-4" style="font-size: 0.95rem;">
                             {{ folder.description|truncatewords:15 }}
-                        {% else %}
-                            <span class="fst-italic opacity-50">Təsvir əlavə edilməyib.</span>
-                        {% endif %}
-                    </p>
+                        </p>
+                    {% endif %}
 
                     <a href="{% url 'folder_detail' folder.id %}" class="btn btn-gradient-primary w-100 mt-auto d-flex align-items-center justify-content-center gap-2">
                         Qovluğa Bax <i class="fa-solid fa-arrow-right"></i>

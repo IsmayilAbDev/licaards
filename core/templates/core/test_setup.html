@@ -9,7 +9,7 @@
 <div class="container my-3" style="max-width: 820px;">
     <!-- Header -->
     <div class="mb-4">
-        <a href="{{ study_url }}" class="btn btn-outline-glass btn-sm mb-2">
+        <a href="{{ study_url }}" class="btn btn-outline-glass btn-sm li-back-link">
             <i class="fa-solid fa-arrow-left me-1"></i> Flashcard-a Qayıt
         </a>
         <h1 class="fw-bold mb-1 text-white">
@@ -44,64 +44,39 @@
                     <label class="choice-card{% if mode == 'mc' %} active{% endif %}">
                         <input type="radio" name="mode" value="mc" class="choice-input"{% if mode == 'mc' %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-list-check"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Çoxseçimli Test</span>
-                                <span class="d-block small text-muted">4 variantdan düzgün cavabı seçin.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-list-check"></i></span>
+                        <span class="choice-title fw-bold text-white">Çoxseçimli Test</span>
                     </label>
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="choice-card{% if mode == 'written' %} active{% endif %}">
                         <input type="radio" name="mode" value="written" class="choice-input"{% if mode == 'written' %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-keyboard"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Yazılı Rejim</span>
-                                <span class="d-block small text-muted">Cavabı özünüz yazın, dərhal yoxlanılsın.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-keyboard"></i></span>
+                        <span class="choice-title fw-bold text-white">Yazılı Rejim</span>
                     </label>
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="choice-card{% if mode == 'tf' %} active{% endif %}">
                         <input type="radio" name="mode" value="tf" class="choice-input"{% if mode == 'tf' %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-scale-balanced"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Düzgün / Səhv</span>
-                                <span class="d-block small text-muted">Uyğunluğun doğru olub-olmadığını qeyd edin.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-scale-balanced"></i></span>
+                        <span class="choice-title fw-bold text-white">Düzgün / Səhv</span>
                     </label>
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="choice-card{% if mode == 'mixed' %} active{% endif %}">
                         <input type="radio" name="mode" value="mixed" class="choice-input"{% if mode == 'mixed' %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-layer-group"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Qarışıq Test</span>
-                                <span class="d-block small text-muted">Çoxseçimli, yazılı və düzgün/səhv qarışıq gəlir.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-layer-group"></i></span>
+                        <span class="choice-title fw-bold text-white">Qarışıq Test</span>
                     </label>
                 </div>
             </div>
-            <a href="{{ match_url }}" class="choice-card text-decoration-none d-block mb-4">
-                <div class="d-flex align-items-start gap-3">
-                    <span class="choice-icon"><i class="fa-solid fa-puzzle-piece"></i></span>
-                    <span>
-                        <span class="d-block fw-bold text-white">Uyğunlaşdırma oyunu</span>
-                        <span class="d-block small text-muted">Termin və tərifləri cütləşdirin — ayrıca uyğunlaşdırma rejimi.</span>
-                    </span>
-                    <i class="fa-solid fa-arrow-right ms-auto text-muted"></i>
-                </div>
+            <a href="{{ match_url }}" class="choice-card text-decoration-none mb-4">
+                <span class="choice-icon"><i class="fa-solid fa-puzzle-piece"></i></span>
+                <span class="choice-title fw-bold text-white">Uyğunlaşdırma oyunu</span>
+                <i class="fa-solid fa-arrow-right text-muted ms-auto"></i>
             </a>
             <hr class="border-secondary opacity-25 my-4">
 
@@ -114,26 +89,16 @@
                     <label class="choice-card{% if order == 'sequential' %} active{% endif %}">
                         <input type="radio" name="order" value="sequential" class="choice-input"{% if order == 'sequential' %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-arrow-down-1-9"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Ardıcıllıqla</span>
-                                <span class="d-block small text-muted">Kartlar dəstə əlavə olunduğu sıra ilə gəlir.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-arrow-down-1-9"></i></span>
+                        <span class="choice-title fw-bold text-white">Ardıcıllıqla</span>
                     </label>
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="choice-card{% if order != 'sequential' %} active{% endif %}">
                         <input type="radio" name="order" value="random" class="choice-input"{% if order != 'sequential' %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-shuffle"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Qarışıq</span>
-                                <span class="d-block small text-muted">Bütün kartlar təsadüfi sıra ilə qarışdırılır.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-shuffle"></i></span>
+                        <span class="choice-title fw-bold text-white">Qarışıq</span>
                     </label>
                 </div>
             </div>
@@ -149,26 +114,16 @@
                     <label class="choice-card{% if direction == 'term_to_def' %} active{% endif %}">
                         <input type="radio" name="direction" value="term_to_def" class="choice-input"{% if direction == 'term_to_def' %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-arrow-right"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Termindən tərifə</span>
-                                <span class="d-block small text-muted">Söz göstərilir, mənasını seçirsiniz.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-arrow-right"></i></span>
+                        <span class="choice-title fw-bold text-white">Termindən tərifə</span>
                     </label>
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="choice-card{% if direction == 'def_to_term' %} active{% endif %}">
                         <input type="radio" name="direction" value="def_to_term" class="choice-input"{% if direction == 'def_to_term' %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-arrow-left"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Tərifdən terminə</span>
-                                <span class="d-block small text-muted">Məna göstərilir, sözü seçirsiniz.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-arrow-left"></i></span>
+                        <span class="choice-title fw-bold text-white">Tərifdən terminə</span>
                     </label>
                 </div>
             </div>
@@ -178,33 +133,22 @@
             
             <h5 class="fw-bold text-white mb-3">
                 <span class="badge step-badge me-2">4</span> Söz Filtri
-                <span class="badge-mode ms-2"><i class="fa-solid fa-star me-1"></i>{{ starred_count }} ulduzlu söz</span>
             </h5>
             <div class="row g-3 mb-3">
                 <div class="col-12 col-md-6">
                     <label class="choice-card{% if not starred_only %} active{% endif %}">
                         <input type="radio" name="starred" value="" class="choice-input"{% if not starred_only %} checked{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-layer-group"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Bütün sözlər</span>
-                                <span class="d-block small text-muted">{{ card_count }} kartın hamısı testə daxil edilir.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-layer-group"></i></span>
+                        <span class="choice-title fw-bold text-white">Bütün ({{ card_count }})</span>
                     </label>
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="choice-card{% if starred_only %} active{% endif %}{% if starred_count == 0 %} opacity-50{% endif %}" id="starred-choice">
                         <input type="radio" name="starred" value="1" class="choice-input"{% if starred_only %} checked{% endif %}{% if starred_count == 0 %} disabled{% endif %}>
                         <i class="fa-solid fa-circle-check choice-check"></i>
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="choice-icon"><i class="fa-solid fa-star"></i></span>
-                            <span>
-                                <span class="d-block fw-bold text-white">Yalnız ulduzlu sözlər</span>
-                                <span class="d-block small text-muted">{{ starred_count }} ulduzlu söz — yalnız onlar testə daxil edilir.</span>
-                            </span>
-                        </div>
+                        <span class="choice-icon"><i class="fa-solid fa-star"></i></span>
+                        <span class="choice-title fw-bold text-white">Ulduzlu ({{ starred_count }})</span>
                     </label>
                 </div>
             </div>
@@ -244,8 +188,7 @@
                 </div>
 
                 <p class="small text-muted mb-0">
-                    Nömrələr orijinal sıra ilə 1-dən başlayır. Bir neçə aralıq üçün vergüldən istifadə edin:
-                    <code>10-20, 90-100</code>. Boş buraxsanız bütün seçilmiş kartlar işlədilir.
+                    Nümunə: <code>10-20, 90-100</code>.
                 </p>
                 <p class="small text-danger mb-0 mt-2 {% if not range_error %}d-none{% endif %}" id="range-error">{{ range_error }}</p>
             </div>

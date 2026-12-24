@@ -1390,6 +1390,110 @@ select.form-control.form-control-sm {
     color: var(--li-text);
 }
 
+/* Custom file picker: real hidden input + visible trigger/readout */
+.li-file-field {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    min-height: 40px;
+}
+.li-file-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    margin: 0;
+    padding: 0 14px;
+    background: var(--li-surface-2);
+    border: 1px solid var(--li-line-strong);
+    border-radius: 9px;
+    color: var(--li-text-soft);
+    font-family: var(--li-font-sans);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.li-file-btn:hover {
+    background: var(--li-surface-3);
+    border-color: var(--li-line-strong);
+    color: var(--li-text);
+}
+.li-file-field:has(input[type="file"]:focus-visible) .li-file-btn {
+    box-shadow: var(--li-ring);
+}
+.li-file-name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--li-muted);
+    font-size: 0.78rem;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.li-file-input {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    font-size: 0;
+}
+.li-file-input:not(:has(a, label, input[type="checkbox"])) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.li-file-input br { display: none; }
+.li-file-input input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+    opacity: 0;
+}
+.li-file-input a {
+    display: inline-block;
+    max-width: 180px;
+    margin-right: 8px;
+    overflow: hidden;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.li-file-input input[type="checkbox"] {
+    flex: 0 0 auto;
+    margin: 0 4px 0 0;
+    vertical-align: middle;
+}
+.li-file-input label {
+    margin: 0 8px 0 0;
+    color: var(--li-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
 .form-text,
 .form-text.text-muted {
     margin-top: 6px;
@@ -1846,15 +1950,33 @@ form p { margin-bottom: 0.9rem; }
    Reuses existing tokens only; no palette values changed.
    ------------------------------------------------------------ */
 
-a.btn.btn-outline-glass.btn-sm.mb-2 {
-    margin-bottom: 14px !important;
+a.li-back-link.btn.btn-outline-glass.btn-sm {
+    margin-bottom: 14px;
+    margin-left: -8px;
+    padding: 0 8px;
+    min-height: 32px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--li-muted);
+    box-shadow: none;
+}
+a.li-back-link.btn.btn-outline-glass.btn-sm:hover {
+    background: var(--li-surface-2);
+    border-color: transparent;
+    color: var(--li-text);
+    box-shadow: none;
+}
+a.li-back-link.btn.btn-outline-glass.btn-sm:focus-visible {
+    background: var(--li-surface-2);
+    border-color: transparent;
+    color: var(--li-text);
+    box-shadow: var(--li-ring);
 }
 
 #card-counter-text,
 #card-counter,
 #game-timer,
 #final-time,
-#starred-summary,
 #correct-count,
 #wrong-count,
 #question-num,
@@ -1896,16 +2018,14 @@ textarea {
     resize: vertical;
 }
 
-/* Parolu dəyiş — styles Django's raw {{ form.as_p }} password form */
-.container:has(#id_old_password) form > p {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+/* Parolu dəyiş — explicit Azerbaijani field markup */
+.container:has(#id_old_password) form > .li-form-field {
     margin: 0 0 16px;
 }
 
-.container:has(#id_old_password) form > p > label {
-    margin: 0;
+.container:has(#id_old_password) form > .li-form-field > label {
+    display: block;
+    margin: 0 0 6px;
     color: var(--li-text-soft);
     font-family: var(--li-font-sans);
     font-size: 0.79rem;
@@ -1935,23 +2055,18 @@ textarea {
     box-shadow: var(--li-ring);
 }
 
-.container:has(#id_old_password) form > p > .helptext {
-    display: block;
-    margin-top: 4px;
-    font-size: 12.5px;
-    line-height: 1.5;
+.container:has(#id_old_password) form .form-text {
+    margin-top: 6px;
+    font-size: 0.76rem;
+    line-height: 1.45;
 }
 
-.container:has(#id_old_password) form ul {
-    margin: 8px 0 18px;
-    padding-left: 18px;
-    list-style: disc;
-}
-
-.container:has(#id_old_password) form ul li {
-    margin: 0 0 2px;
-    font-size: 0.8rem;
-    line-height: 1.5;
+.container:has(#id_old_password) form .errorlist {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.78rem;
+    line-height: 1.45;
 }
 
 .container:has(#id_old_password) form > div.d-flex {

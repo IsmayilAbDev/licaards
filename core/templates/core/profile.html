@@ -8,7 +8,6 @@
         <div>
             <span class="eyebrow"><span class="dot"></span> Hesab</span>
             <h1>Profil və ayarlar</h1>
-            <p class="lead-muted mb-0">Avatar, gündəlik hədəf, tema və öyrənmə dilinizi idarə edin.</p>
         </div>
         <div class="d-flex gap-2">
             <a href="{% url 'statistics' %}" class="btn btn-outline-glass btn-sm"><i class="fa-solid fa-chart-line me-1"></i> Statistika</a>
@@ -32,7 +31,7 @@
                 {% endif %}
             </div>
             <h2>{{ user.username }}</h2>
-            <div class="muted">{{ profile.bio|default:"LI Caards istifadəçisi" }}</div>
+            {% if profile.bio %}<div class="muted">{{ profile.bio }}</div>{% endif %}
 
             <div class="profile-stats">
                 <div><b>{{ daily.streak }}</b><span>Seriya</span></div>
@@ -53,11 +52,14 @@
                 <div class="row g-4">
                     <div class="col-12">
                         <h5><i class="fa-solid fa-user me-2 text-indigo"></i> Profil məlumatları</h5>
-                        <p class="section-sub">Avatar və qısa bio.</p>
                         <div class="row g-3">
                             <div class="col-12 col-md-6">
                                 <label class="form-label" for="{{ form.avatar.id_for_label }}">Profil şəkli</label>
-                                {{ form.avatar }}
+                                <div class="li-file-field">
+                                    <label class="li-file-btn" for="{{ form.avatar.id_for_label }}">Şəkil seç</label>
+                                    <span class="li-file-name" data-file-name>Fayl seçilməyib</span>
+                                    <div class="li-file-input">{{ form.avatar }}</div>
+                                </div>
                                 {% if form.avatar.errors %}<div class="text-danger small mt-1">{{ form.avatar.errors.0 }}</div>{% endif %}
                                 <div class="form-text">Maksimum 5 MB. JPG, PNG və ya WebP.</div>
                             </div>
@@ -78,7 +80,6 @@
                     <div class="col-12">
                         <hr class="border-secondary opacity-25 my-2">
                         <h5><i class="fa-solid fa-bullseye me-2 text-success"></i> Gündəlik hədəf</h5>
-                        <p class="section-sub">Gündə neçə unikal kartla məşq etmək istədiyinizi seçin.</p>
                         <div class="row g-3 align-items-end">
                             <div class="col-12 col-md-6">
                                 <label class="form-label" for="{{ form.daily_goal.id_for_label }}">Kart / gün</label>
@@ -100,7 +101,6 @@
                     <div class="col-12">
                         <hr class="border-secondary opacity-25 my-2">
                         <h5><i class="fa-solid fa-palette me-2 text-info"></i> Görünüş və dil</h5>
-                        <p class="section-sub">Tema bütün səhifələrə tətbiq olunur. Dil tələffüz və tərcümə üçün istifadə edilir.</p>
 
                         <div class="row g-3">
                             <div class="col-12 col-md-6">
@@ -147,6 +147,19 @@
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.li-file-field').forEach(function (field) {
+        var input = field.querySelector('input[type="file"]');
+        var readout = field.querySelector('[data-file-name]');
+        if (!input || !readout) return;
+        field.addEventListener('change', function (e) {
+            if (e.target.type === 'checkbox' && e.target.checked) {
+                readout.textContent = 'Fayl seçilməyib';
+            } else {
+                readout.textContent = (input.files && input.files[0]) ? input.files[0].name : 'Fayl seçilməyib';
+            }
+        });
+    });
+
     document.querySelectorAll('.theme-option input').forEach(function (input) {
         input.addEventListener('change', function () {
             document.querySelectorAll('.theme-option').forEach(function (el) {

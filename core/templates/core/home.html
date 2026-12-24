@@ -7,7 +7,6 @@
     <!-- Simple page header -->
     <div class="li-page-head">
         <div>
-            <span class="eyebrow">Kitabxana</span>
             <h1>Dəstlərim</h1>
         </div>
         <div class="li-page-actions">
@@ -23,10 +22,9 @@
     {% if all_tags %}
         <!-- Compact tag filters (global search lives in the top bar) -->
         <div class="tag-row li-tag-strip mb-4">
-            <span class="text-muted small fw-semibold me-1"><i class="fa-solid fa-tags text-accent"></i> Teqlər:</span>
             <a href="{% url 'home' %}{% if search_query %}?q={{ search_query }}{% endif %}"
                class="badge text-decoration-none {% if not selected_tag %}bg-primary text-white{% else %}bg-dark text-muted border border-secondary{% endif %} px-3 py-2 rounded-pill">
-                Bütün teqlər
+                Hamısı
             </a>
             {% for tag in all_tags %}
                 <a href="{% url 'home' %}?tag={{ tag.name }}{% if search_query %}&q={{ search_query }}{% endif %}"
@@ -78,13 +76,11 @@
                         <h3 class="h4 fw-bold text-white mb-2">{{ set.title }}</h3>
 
                         <!-- Description -->
-                        <p class="text-muted flex-grow-1 mb-3">
-                            {% if set.description %}
+                        {% if set.description %}
+                            <p class="text-muted flex-grow-1 mb-3">
                                 {{ set.description|truncatewords:15 }}
-                            {% else %}
-                                <span class="fst-italic opacity-50">Təsvir əlavə edilməyib.</span>
-                            {% endif %}
-                        </p>
+                            </p>
+                        {% endif %}
 
                         <!-- Tags List -->
                         {% if set.tags.all %}
