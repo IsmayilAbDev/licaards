@@ -278,23 +278,45 @@ def mastery_level(mastery):
     return 0
 
 
+def _coerce_bool(value, default=True):
+    """Form/JSON boolean dəyərini ciddi şəkildə bool-a çevirir."""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in ('1', 'true', 'yes', 'on'):
+            return True
+        if normalized in ('0', 'false', 'no', 'off'):
+            return False
+    return bool(value)
+
+
 def register_study_event(user, card, mode='study', is_correct=True, response_ms=0):
     """Cavabı qeyd edir, mastery və streak göstəricilərini yeniləyir."""
     now = timezone.now()
     today = timezone.localdate()
+    is_correct = _coerce_bool(is_correct)
+    try:
+        response_ms = max(0, int(response_ms or 0))
+    except (TypeError, ValueError):
+        response_ms = 0
 
     with transaction.atomic():
         progress, _ = CardProgress.objects.get_or_create(user=user, card=card)
         progress = CardProgress.objects.select_for_update().get(pk=progress.pk)
         if is_correct:
             progress.mastery = min(100, (progress.mastery or 0) + (10 if progress.attempts == 0 else 12))
-            progress.correct_count += 1
-            progress.consecutive_correct += 1
+            progress.correct_count = (progress.correct_count or 0) + 1
+            progress.consecutive_correct = (progress.consecutive_correct or 0) + 1
         else:
             progress.mastery = max(0, (progress.mastery or 0) - 18)
-            progress.wrong_count += 1
+            progress.wrong_count = (progress.wrong_count or 0) + 1
             progress.consecutive_correct = 0
-        progress.attempts += 1
+        progress.attempts = (progress.attempts or 0) + 1
         progress.level = mastery_level(progress.mastery)
         progress.last_mode = mode
         progress.last_reviewed = now
@@ -304,7 +326,7 @@ def register_study_event(user, card, mode='study', is_correct=True, response_ms=
 
         StudyEvent.objects.create(
             user=user, set=card.set, card=card, mode=mode,
-            is_correct=bool(is_correct), response_ms=max(0, int(response_ms or 0))
+            is_correct=is_correct, response_ms=response_ms
         )
 
         profile, _ = UserProfile.objects.get_or_create(user=user)

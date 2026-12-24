@@ -1263,27 +1263,71 @@ def toggle_star(request):
 _ANSWER_SEPARATORS = re.compile(r'\s*\|\s*|\s*;\s*|\s+/\s+')
 
 
+def _parse_bool_value(value, default=True):
+    """Form/JSON boolean dəyərini ciddi şəkildə bool-a çevirir."""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        if value in (0, 1):
+            return bool(value)
+        raise ValueError('invalid boolean')
+    if isinstance(value, float):
+        if value in (0.0, 1.0):
+            return bool(value)
+        raise ValueError('invalid boolean')
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in ('1', 'true', 'yes', 'on'):
+            return True
+        if normalized in ('0', 'false', 'no', 'off'):
+            return False
+    raise ValueError('invalid boolean')
+
+
 @login_required
 @require_POST
 def record_progress(request):
     """Flashcard/test cavabını qeyd edir, mastery və streak-i yeniləyir."""
+    if request.content_type and 'application/json' in request.content_type.lower():
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({'error': 'Yanlış JSON'}, status=400)
+        if not isinstance(payload, dict):
+            return JsonResponse({'error': 'Yanlış JSON'}, status=400)
+    else:
+        payload = request.POST
+
+    card_id_raw = payload.get('card_id', '')
+    if isinstance(card_id_raw, bool):
+        return JsonResponse({'error': 'Yanlış kart ID-si'}, status=400)
     try:
-        card_id = int(request.POST.get('card_id', ''))
+        card_id = int(card_id_raw)
     except (TypeError, ValueError):
+        return JsonResponse({'error': 'Yanlış kart ID-si'}, status=400)
+    if card_id <= 0:
         return JsonResponse({'error': 'Yanlış kart ID-si'}, status=400)
 
     card = Card.objects.filter(id=card_id, set__user=request.user).select_related('set').first()
     if not card:
         return JsonResponse({'error': 'Kart tapılmadı'}, status=404)
 
-    correct = str(request.POST.get('correct', '1')).lower() in ('1', 'true', 'yes', 'on')
-    mode = request.POST.get('mode', 'study')
-    if mode not in dict(StudyEvent.MODE_CHOICES):
+    correct_raw = payload.get('correct', payload.get('is_correct', '1'))
+    try:
+        correct = _parse_bool_value(correct_raw)
+    except ValueError:
+        return JsonResponse({'error': 'Yanlış correct dəyəri'}, status=400)
+
+    mode = payload.get('mode', 'study')
+    if not isinstance(mode, str) or mode not in dict(StudyEvent.MODE_CHOICES):
         mode = 'study'
     try:
-        response_ms = int(request.POST.get('response_ms', 0) or 0)
+        response_ms = int(payload.get('response_ms', 0) or 0)
     except (TypeError, ValueError):
         response_ms = 0
+    response_ms = max(0, response_ms)
 
     progress = register_study_event(
         request.user, card, mode=mode, is_correct=correct, response_ms=response_ms

@@ -90,7 +90,17 @@
 
         <!-- Progress Bar & Count -->
         <div class="mb-4" id="progress-block">
-            <div class="d-flex justify-content-end align-items-center mb-2">
+            <div class="progress-head mb-2">
+                <div class="round-tally" id="round-tally" aria-label="Raund nəticəsi">
+                    <span class="round-tally-item round-tally-known" title="Bilirəm">
+                        <i class="fa-solid fa-check" aria-hidden="true"></i>
+                        <span id="round-known-count">0</span>
+                    </span>
+                    <span class="round-tally-item round-tally-unknown" title="Bilmirəm">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        <span id="round-unknown-count">0</span>
+                    </span>
+                </div>
                 <span id="card-counter-text" class="fw-bold text-accent">1 / {{ cards|length }}</span>
             </div>
             <div class="progress-bar-custom">
@@ -107,7 +117,7 @@
             <div class="flashcard-inner" id="flashcard">
                 <!-- Front Side -->
                 <div class="flashcard-front">
-                    <button type="button" class="audio-btn" id="tts-front-btn" title="Səsi dinlə">
+                    <button type="button" class="audio-btn" id="tts-front-btn" title="Səsi dinlə" aria-label="Səsi dinlə">
                         <i class="fa-solid fa-volume-high fs-6"></i>
                     </button>
                     <span class="text-uppercase text-muted small fw-bold mb-2 tracking-wider">Termin</span>
@@ -116,14 +126,14 @@
                     <button type="button" class="quick-edit-btn {% if folder %}d-none{% endif %}" id="quick-edit-front-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">
                         <i class="fa-solid fa-pen fs-6"></i>
                     </button>
-                    <button type="button" class="star-btn" id="star-front-btn" title="Ulduzla" aria-pressed="false">
+                    <button type="button" class="star-btn" id="star-front-btn" title="Ulduzla" aria-label="Ulduzla" aria-pressed="false">
                         <i class="fa-regular fa-star fs-6"></i>
                     </button>
                 </div>
 
                 <!-- Back Side -->
                 <div class="flashcard-back">
-                    <button type="button" class="audio-btn" id="tts-back-btn" title="Səsi dinlə">
+                    <button type="button" class="audio-btn" id="tts-back-btn" title="Səsi dinlə" aria-label="Səsi dinlə">
                         <i class="fa-solid fa-volume-high fs-6"></i>
                     </button>
                     <span class="text-uppercase text-accent small fw-bold mb-2 tracking-wider">Tərif / Məna</span>
@@ -132,7 +142,7 @@
                     <button type="button" class="quick-edit-btn {% if folder %}d-none{% endif %}" id="quick-edit-back-btn" title="Kartı redaktə et" aria-label="Kartı redaktə et">
                         <i class="fa-solid fa-pen fs-6"></i>
                     </button>
-                    <button type="button" class="star-btn" id="star-back-btn" title="Ulduzla" aria-pressed="false">
+                    <button type="button" class="star-btn" id="star-back-btn" title="Ulduzla" aria-label="Ulduzla" aria-pressed="false">
                         <i class="fa-regular fa-star fs-6"></i>
                     </button>
                 </div>
@@ -146,37 +156,37 @@
             <span id="mastery-percent">0%</span>
         </div>
 
-        <div class="study-rating" id="study-rating">
-            <button type="button" class="btn btn-outline-glass px-3" id="rate-again-btn" title="Bu kartı təkrar et">
-                <i class="fa-solid fa-rotate-left text-warning"></i> Təkrar lazımdır
+        <div class="study-rating" id="study-rating" role="group" aria-label="Kartı qiymətləndir" aria-busy="false">
+            <button type="button" class="btn btn-outline-glass px-3" id="rate-again-btn" title="Bu kartı bilmirəm" aria-label="Bilmirəm" aria-pressed="false">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i> Bilmirəm
             </button>
-            <button type="button" class="btn btn-gradient-success px-3" id="rate-known-btn" title="Bu kartı bilirəm">
-                <i class="fa-solid fa-check"></i> Bilirəm
+            <button type="button" class="btn btn-gradient-success px-3" id="rate-known-btn" title="Bu kartı bilirəm" aria-label="Bilirəm" aria-pressed="false">
+                <i class="fa-solid fa-check" aria-hidden="true"></i> Bilirəm
             </button>
         </div>
-        <p id="study-sync-status" class="small text-danger text-center mt-2 mb-0 d-none" role="status" aria-live="polite"></p>
+        <p id="study-sync-status" class="small text-danger text-center" role="status" aria-live="polite" aria-atomic="true"></p>
 
         <!-- Controls Toolbar -->
         <div class="d-flex justify-content-center align-items-center gap-3 mb-4" id="card-controls">
-            <button type="button" id="prev-btn" class="btn btn-outline-glass rounded-circle p-0" style="width: 52px; height: 52px;" title="Əvvəlki (←)">
-                <i class="fa-solid fa-arrow-left fs-5"></i>
+            <button type="button" id="prev-btn" class="btn btn-outline-glass rounded-circle p-0" style="width: 52px; height: 52px;" title="Əvvəlki (←)" aria-label="Əvvəlki kart">
+                <i class="fa-solid fa-arrow-left fs-5" aria-hidden="true"></i>
             </button>
 
-            <button type="button" id="flip-btn" class="btn btn-gradient-primary px-4 py-2 d-flex align-items-center gap-2" title="Çevir (Boşluq düyməsi)">
-                <i class="fa-solid fa-arrows-rotate"></i> Çevir
+            <button type="button" id="flip-btn" class="btn btn-gradient-primary px-4 py-2 d-flex align-items-center gap-2" title="Çevir (Boşluq düyməsi)" aria-label="Kartı çevir">
+                <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Çevir
             </button>
 
-            <button type="button" id="next-btn" class="btn btn-outline-glass rounded-circle p-0" style="width: 52px; height: 52px;" title="Növbəti (→)">
-                <i class="fa-solid fa-arrow-right fs-5"></i>
+            <button type="button" id="next-btn" class="btn btn-outline-glass rounded-circle p-0" style="width: 52px; height: 52px;" title="Növbəti (→)" aria-label="Növbəti kart">
+                <i class="fa-solid fa-arrow-right fs-5" aria-hidden="true"></i>
             </button>
             
-            <button type="button" id="shuffle-btn" class="btn btn-outline-glass rounded-circle p-0 ms-2" style="width: 52px; height: 52px;" title="Qarışdır">
-                <i class="fa-solid fa-shuffle text-warning"></i>
+            <button type="button" id="shuffle-btn" class="btn btn-outline-glass rounded-circle p-0 ms-2" style="width: 52px; height: 52px;" title="Qarışdır" aria-label="Kartları qarışdır">
+                <i class="fa-solid fa-shuffle text-warning" aria-hidden="true"></i>
             </button>
         </div>
 
         <!-- Keyboard Shortcuts Hint -->
-        <div class="text-center text-muted small">
+        <div class="text-center text-muted small study-shortcuts-hint">
             <span class="badge bg-dark border border-secondary me-1">← / →</span> Kartları dəyişdir &nbsp;|&nbsp; 
             <span class="badge bg-dark border border-secondary me-1">Boşluq</span> Kartı çevir
         </div>
@@ -204,6 +214,24 @@
                 </div>
             </div>
             <h2 class="fw-bold mb-2">Tamamlandı</h2>
+            <div class="completion-stats mb-4" id="completion-stats" aria-label="Raund statistikası">
+                <div class="stat-box">
+                    <span>Bilirəm</span>
+                    <h3 id="completion-known">0</h3>
+                </div>
+                <div class="stat-box">
+                    <span>Bilmirəm</span>
+                    <h3 id="completion-unknown">0</h3>
+                </div>
+                <div class="stat-box">
+                    <span>Cəmi</span>
+                    <h3 id="completion-total">0</h3>
+                </div>
+                <div class="stat-box">
+                    <span>Nəticə</span>
+                    <h3 id="completion-percent">0%</h3>
+                </div>
+            </div>
             <p class="text-muted mb-4" id="completion-message">Bütün kartları tamamladınız. İndi biliklərinizi test rejimində yoxlaya bilərsiniz!</p>
             <div class="d-flex flex-wrap justify-content-center gap-3">
                 <button type="button" id="repeat-unknown-btn" class="btn btn-gradient-primary px-4 d-none">
@@ -325,7 +353,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let deck = allCards.slice();   // cari (süzülmüş) kart siyahısı
     let starredOnly = false;       // "Yalnız ulduzlu" filtri
-    let unknownCards = [];         // "Təkrar lazımdır" deyilən kartlar
+    let roundCards = deck.slice(); // cari raundun unikal kartları
+    let sessionRatings = {};       // cardId -> 'known' | 'unknown' (cari raund)
+    let unknownCards = [];         // cari raundun unikal "unknown" kartları
     let currentIndex = 0;
     let isFlipped = false;
 
@@ -391,6 +421,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const starredCountBadge = document.getElementById('starred-count-badge');
     const starredSummary = document.getElementById('starred-summary');
     const completionTestLink = document.getElementById('completion-test-link');
+    const syncStatusEl = document.getElementById('study-sync-status');
+    const roundKnownCount = document.getElementById('round-known-count');
+    const roundUnknownCount = document.getElementById('round-unknown-count');
+    const completionKnown = document.getElementById('completion-known');
+    const completionUnknown = document.getElementById('completion-unknown');
+    const completionTotal = document.getElementById('completion-total');
+    const completionPercent = document.getElementById('completion-percent');
     const TEST_SETUP_URL = "{{ test_url|escapejs }}";
     const starButtons = Array.prototype.slice.call(document.querySelectorAll('.star-btn'));
 
@@ -402,21 +439,86 @@ document.addEventListener('DOMContentLoaded', function() {
         return deck[currentIndex] || null;
     }
 
+    function syncUnknownCards() {
+        const seen = {};
+        unknownCards = roundCards.filter(function (card) {
+            if (!card || seen[card.id]) return false;
+            seen[card.id] = true;
+            return sessionRatings[card.id] === 'unknown';
+        });
+    }
+
+    function getRoundStats() {
+        let known = 0;
+        let unknown = 0;
+        roundCards.forEach(function (card) {
+            const rating = sessionRatings[card.id];
+            if (rating === 'known') known += 1;
+            else if (rating === 'unknown') unknown += 1;
+        });
+        const total = roundCards.length;
+        const pct = total ? Math.round((known / total) * 100) : 0;
+        return { known: known, unknown: unknown, total: total, pct: pct };
+    }
+
+    function updateRoundProgress() {
+        const stats = getRoundStats();
+        const total = deck.length;
+        const clampedIndex = Number.isFinite(currentIndex) ? Math.max(0, currentIndex) : 0;
+        const position = total ? Math.min(clampedIndex + 1, total) : 0;
+        if (counterText) counterText.textContent = position + ' / ' + total;
+        if (progressFill) {
+            const pct = total ? Math.min(100, Math.max(0, (Math.min(clampedIndex + 1, total) / total) * 100)) : 0;
+            progressFill.style.width = pct + '%';
+        }
+        if (roundKnownCount) roundKnownCount.textContent = String(stats.known);
+        if (roundUnknownCount) roundUnknownCount.textContent = String(stats.unknown);
+    }
+
+    function updateRatingState(card) {
+        const rating = card ? (sessionRatings[card.id] || null) : null;
+        if (rateKnownBtn) {
+            rateKnownBtn.classList.toggle('is-active', rating === 'known');
+            rateKnownBtn.setAttribute('aria-pressed', rating === 'known' ? 'true' : 'false');
+        }
+        if (rateAgainBtn) {
+            rateAgainBtn.classList.toggle('is-active', rating === 'unknown');
+            rateAgainBtn.setAttribute('aria-pressed', rating === 'unknown' ? 'true' : 'false');
+        }
+        if (studyRating) {
+            studyRating.dataset.rating = rating || 'unrated';
+        }
+    }
+
+    function setRatingBusy(busy) {
+        if (studyRating) studyRating.setAttribute('aria-busy', busy ? 'true' : 'false');
+        [rateKnownBtn, rateAgainBtn].forEach(function (btn) {
+            if (!btn) return;
+            btn.disabled = busy;
+            btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+        });
+    }
+
     let positionSaveTimer = null;
     let syncStatusTimer = null;
 
     function showStudySyncStatus(message) {
-        const el = document.getElementById('study-sync-status');
-        if (!el) return;
-        el.textContent = message;
-        el.classList.remove('d-none');
+        if (!syncStatusEl) return;
+        syncStatusEl.textContent = message;
+        syncStatusEl.classList.add('is-visible');
         clearTimeout(syncStatusTimer);
-        syncStatusTimer = setTimeout(function () { el.classList.add('d-none'); }, 4000);
+        syncStatusTimer = setTimeout(function () {
+            syncStatusEl.classList.remove('is-visible');
+            syncStatusEl.textContent = '';
+        }, 4000);
     }
 
     function hideStudySyncStatus() {
-        const el = document.getElementById('study-sync-status');
-        if (el) el.classList.add('d-none');
+        clearTimeout(syncStatusTimer);
+        if (syncStatusEl) {
+            syncStatusEl.classList.remove('is-visible');
+            syncStatusEl.textContent = '';
+        }
     }
 
     function sendStudyPosition(cardId) {
@@ -493,6 +595,7 @@ document.addEventListener('DOMContentLoaded', function() {
             btn.classList.toggle('is-starred', starred);
             btn.setAttribute('aria-pressed', starred ? 'true' : 'false');
             btn.title = starred ? 'Ulduzdan çıxar' : 'Ulduzla';
+            btn.setAttribute('aria-label', starred ? 'Ulduzdan çıxar' : 'Ulduzla');
             const icon = btn.querySelector('i');
             if (icon) icon.className = (starred ? 'fa-solid' : 'fa-regular') + ' fa-star fs-6';
         });
@@ -513,20 +616,41 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    function buildDeck() {
+    function buildDeck(options) {
+        const opts = options || {};
+        const previousCard = currentCard();
         deck = allCards.filter(function(c) { return starredOnly ? c.starred : true; });
-        unknownCards = [];
-        currentIndex = 0;
+        if (opts.resetRound) {
+            sessionRatings = {};
+        } else {
+            const deckIds = {};
+            deck.forEach(function (card) { deckIds[card.id] = true; });
+            Object.keys(sessionRatings).forEach(function (id) {
+                if (!deckIds[id]) delete sessionRatings[id];
+            });
+        }
+        roundCards = deck.slice();
+        syncUnknownCards();
+        if (opts.keepCard && previousCard) {
+            const previousIndex = deck.indexOf(previousCard);
+            currentIndex = previousIndex >= 0 ? previousIndex : 0;
+        } else {
+            currentIndex = 0;
+        }
         updateCard();
     }
 
     function updateCompletion() {
-        const count = unknownCards.length;
-        if (repeatUnknownBtn) repeatUnknownBtn.classList.toggle('d-none', count === 0);
-        if (repeatUnknownCount) repeatUnknownCount.textContent = count;
+        const stats = getRoundStats();
+        if (repeatUnknownBtn) repeatUnknownBtn.classList.toggle('d-none', stats.unknown === 0);
+        if (repeatUnknownCount) repeatUnknownCount.textContent = stats.unknown;
+        if (completionKnown) completionKnown.textContent = stats.known;
+        if (completionUnknown) completionUnknown.textContent = stats.unknown;
+        if (completionTotal) completionTotal.textContent = stats.total;
+        if (completionPercent) completionPercent.textContent = stats.pct + '%';
         if (completionMessage) {
-            completionMessage.textContent = count > 0
-                ? 'Bütün kartları bitirdiniz. ' + count + ' kartı hələ bilmirsiniz — onları təkrar edə bilərsiniz.'
+            completionMessage.textContent = stats.unknown > 0
+                ? 'Bütün kartları bitirdiniz. ' + stats.unknown + ' kartı hələ bilmirsiniz — onları təkrar edə bilərsiniz.'
                 : defaultCompletionMessage;
         }
     }
@@ -685,6 +809,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function updateCard() {
         updateStarSummary();
+        if (!Number.isFinite(currentIndex) || currentIndex < 0) currentIndex = 0;
 
         // Filtr nəticəsi boşdursa — boş kart əvəzinə aydın mesaj göstərilir
         if (!deck.length) {
@@ -695,6 +820,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (studyRating) studyRating.classList.add('d-none');
             if (masteryLine) masteryLine.classList.add('d-none');
             if (starredEmpty) starredEmpty.classList.toggle('d-none', !starredOnly);
+            updateRatingState(null);
+            updateRoundProgress();
             syncStarButtons(null);
             return;
         }
@@ -710,6 +837,8 @@ document.addEventListener('DOMContentLoaded', function() {
             completionScreen.classList.remove('d-none');
             if (studyRating) studyRating.classList.add('d-none');
             if (masteryLine) masteryLine.classList.add('d-none');
+            updateRatingState(null);
+            updateRoundProgress();
             clearStudyPosition();
             updateCompletion();
             return;
@@ -718,9 +847,11 @@ document.addEventListener('DOMContentLoaded', function() {
         flashcardScene.classList.remove('d-none');
         completionScreen.classList.add('d-none');
 
-        // Reset flip
+        // Anti-spoiler: növbəti kartın arxa üzü flip animasiyası zamanı görünməsin.
+        flashcard.classList.add('no-flip-transition');
         isFlipped = false;
         flashcard.classList.remove('is-flipped');
+        void flashcard.offsetWidth;
 
         const card = deck[currentIndex];
         frontText.innerHTML = card.term_html || card.term;
@@ -746,17 +877,20 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         updateMastery(card);
         syncStarButtons(card);
+        updateRatingState(card);
         // İlk ölçməni dərhal apar; sonra layout/şəkil yüklənməsi üçün təkrar yoxla.
         refitCardText(true);
         scheduleRefit();
 
-        counterText.textContent = `${currentIndex + 1} / ${deck.length}`;
-        const pct = ((currentIndex + 1) / deck.length) * 100;
-        progressFill.style.width = `${pct}%`;
+        void flashcard.offsetWidth;
+        flashcard.classList.remove('no-flip-transition');
+
+        updateRoundProgress();
         queueStudyPositionSave();
     }
 
     function toggleFlip() {
+        if (!currentCard()) return;
         isFlipped = !isFlipped;
         flashcard.classList.toggle('is-flipped');
         scheduleRefit();
@@ -783,22 +917,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // ── Mastery qeydiyyatı ──────────────────────────────────────────
     let progressLocked = false;
-    function recordProgress(correct, advance) {
+    function recordProgress(rating, advance) {
         const card = currentCard();
         if (!card || progressLocked) return;
+        const correct = rating === 'known';
         const ratedCardId = card.id;
         const ratedIndex = currentIndex;
         const ratedDeck = deck;
+        const hadPreviousRating = Object.prototype.hasOwnProperty.call(sessionRatings, ratedCardId);
+        const previousRating = hadPreviousRating ? sessionRatings[ratedCardId] : null;
         progressLocked = true;
-        if (document.activeElement && typeof document.activeElement.blur === 'function') {
-            document.activeElement.blur();
-        }
+        setRatingBusy(true);
 
-        if (correct) {
-            unknownCards = unknownCards.filter(function (item) { return item.id !== card.id; });
-        } else if (!unknownCards.some(function (item) { return item.id === card.id; })) {
-            unknownCards.push(card);
-        }
+        sessionRatings[ratedCardId] = correct ? 'known' : 'unknown';
+        syncUnknownCards();
+        updateRatingState(card);
+        updateRoundProgress();
         updateCompletion();
 
         fetch(PROGRESS_URL, {
@@ -821,18 +955,33 @@ document.addEventListener('DOMContentLoaded', function() {
             card.mastery = data.mastery;
             card.level = data.level;
             card.level_label = data.level_label;
-            updateMastery(card);
+            const activeCard = currentCard();
+            if (activeCard && activeCard.id === ratedCardId) {
+                updateMastery(card);
+            }
             hideStudySyncStatus();
             if (advance && ratedDeck === deck && currentIndex === ratedIndex && currentCard() && currentCard().id === ratedCardId) {
                 if (currentIndex < deck.length - 1) currentIndex++;
                 else currentIndex = deck.length;
                 updateCard();
+            } else {
+                updateRatingState(currentCard());
             }
         })
         .catch(function () {
-            showStudySyncStatus('Nəticə yadda saxlanmadı. Bağlantını yoxlayın.');
+            if (hadPreviousRating) sessionRatings[ratedCardId] = previousRating;
+            else delete sessionRatings[ratedCardId];
+            syncUnknownCards();
+            updateRatingState(currentCard());
+            updateRoundProgress();
+            updateCompletion();
+            showStudySyncStatus('Yadda saxlanmadı. Yenidən cəhd edin.');
         })
-        .finally(function () { progressLocked = false; });
+        .finally(function () {
+            progressLocked = false;
+            setRatingBusy(false);
+            updateRatingState(currentCard());
+        });
     }
 
     function flashRatingButton(button) {
@@ -846,16 +995,18 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (rateKnownBtn) {
         rateKnownBtn.addEventListener('click', function () {
+            if (progressLocked) return;
             flashRatingButton(rateKnownBtn);
             rateKnownBtn.blur();
-            recordProgress(true, true);
+            recordProgress('known', true);
         });
     }
     if (rateAgainBtn) {
         rateAgainBtn.addEventListener('click', function () {
+            if (progressLocked) return;
             flashRatingButton(rateAgainBtn);
             rateAgainBtn.blur();
-            recordProgress(false, true);
+            recordProgress('unknown', true);
         });
     }
 
@@ -889,10 +1040,19 @@ document.addEventListener('DOMContentLoaded', function() {
             hideStudySyncStatus();
 
             if (starredOnly) {
-                // Filtr aktivdirsə siyahı dərhal yenilənməlidir
+                // Filtr aktivdirsə siyahı və raund məlumatı dərhal yenilənməlidir
                 deck = deck.filter(function(c) { return c.starred; });
-                if (currentIndex > deck.length - 1) {
-                    currentIndex = Math.max(deck.length - 1, 0);
+                const deckIds = {};
+                deck.forEach(function (c) { deckIds[c.id] = true; });
+                roundCards = roundCards.filter(function (c) { return deckIds[c.id]; });
+                Object.keys(sessionRatings).forEach(function (id) {
+                    if (!deckIds[id]) delete sessionRatings[id];
+                });
+                syncUnknownCards();
+                if (deck.length) {
+                    currentIndex = Math.min(Math.max(currentIndex, 0), deck.length - 1);
+                } else {
+                    currentIndex = 0;
                 }
                 updateCard();
             }
@@ -1082,8 +1242,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 Object.assign(card, result.body.card);
                 updateCard();
                 if (wasFlipped) {
+                    flashcard.classList.add('no-flip-transition');
                     isFlipped = true;
                     flashcard.classList.add('is-flipped');
+                    void flashcard.offsetWidth;
+                    flashcard.classList.remove('no-flip-transition');
                     scheduleRefit();
                 }
                 qeSaveBtn.disabled = false;
@@ -1102,7 +1265,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!starredOnly) return;
             starredOnly = false;
             syncFilterButtons();
-            buildDeck();
+            buildDeck({ keepCard: true });
         });
     }
 
@@ -1111,7 +1274,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (starredOnly) return;
             starredOnly = true;
             syncFilterButtons();
-            buildDeck();
+            buildDeck({ keepCard: true });
         });
     }
 
@@ -1119,14 +1282,14 @@ document.addEventListener('DOMContentLoaded', function() {
         starredEmptyAllBtn.addEventListener('click', function() {
             starredOnly = false;
             syncFilterButtons();
-            buildDeck();
+            buildDeck({ keepCard: true });
         });
     }
 
     // Prev / Next
     prevBtn.addEventListener('click', function() {
         if (currentIndex > 0) {
-            currentIndex--;
+            currentIndex = Math.min(currentIndex - 1, Math.max(deck.length - 1, 0));
             updateCard();
         }
     });
@@ -1134,37 +1297,51 @@ document.addEventListener('DOMContentLoaded', function() {
     nextBtn.addEventListener('click', function() {
         if (currentIndex < deck.length - 1) {
             currentIndex++;
-            updateCard();
         } else {
             currentIndex = deck.length;
-            updateCard();
         }
+        updateCard();
     });
 
-    // Shuffle (yalnız cari filtr siyahısı qarışdırılır)
+    // Shuffle (cari kartı saxlayır, raund nəticələrini qoruyur)
     shuffleBtn.addEventListener('click', function() {
+        if (deck.length < 2) return;
+        const current = currentCard();
         for (let i = deck.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [deck[i], deck[j]] = [deck[j], deck[i]];
         }
-        currentIndex = 0;
+        roundCards = deck.slice();
+        if (current) {
+            const currentPosition = deck.indexOf(current);
+            currentIndex = currentPosition >= 0 ? currentPosition : 0;
+        } else {
+            currentIndex = 0;
+        }
         updateCard();
     });
 
     // Restart / repeat unknown cards
     if (repeatUnknownBtn) {
         repeatUnknownBtn.addEventListener('click', function () {
-            const unknownIds = new Set(unknownCards.map(function (card) { return card.id; }));
-            const repeatDeck = allCards.filter(function (card) { return unknownIds.has(card.id); });
+            const unknownIds = {};
+            unknownCards.forEach(function (card) { unknownIds[card.id] = true; });
+            const repeatDeck = deck.filter(function (card) { return unknownIds[card.id]; });
             if (!repeatDeck.length) return;
-            deck = repeatDeck;
+            deck = repeatDeck.slice();
+            roundCards = deck.slice();
+            sessionRatings = {};
             currentIndex = 0;
+            syncUnknownCards();
+            hideStudySyncStatus();
+            setRatingBusy(false);
             updateCard();
         });
     }
     if (restartBtn) {
         restartBtn.addEventListener('click', function() {
-            buildDeck();
+            hideStudySyncStatus();
+            buildDeck({ resetRound: true });
         });
     }
 
@@ -1350,14 +1527,26 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Keyboard navigation
+    function isTypingTarget(target) {
+        if (!target || !(target instanceof Element)) return false;
+        if (target.isContentEditable) return true;
+        return !!target.closest('input, textarea, select, [contenteditable="true"]');
+    }
+
     document.addEventListener('keydown', function(e) {
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (isTypingTarget(e.target)) return;
+        if (document.querySelector('.modal.show, .dropdown-menu.show')) return;
         if (quickEditModalEl && quickEditModalEl.classList.contains('show')) return;
         if (e.key === 'ArrowLeft') {
+            e.preventDefault();
             prevBtn.click();
         } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
             nextBtn.click();
         } else if (e.key === ' ' || e.code === 'Space') {
-            if (e.target.closest('button, a, input, textarea, select')) return;
+            if (e.repeat) return;
+            if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, select')) return;
             e.preventDefault();
             toggleFlip();
         }
@@ -1377,9 +1566,15 @@ document.addEventListener('DOMContentLoaded', function() {
     flashcard.addEventListener('transitionend', function () { scheduleRefit(); });
 
     // Init first card / qaldığı yerdən davam et
+    roundCards = deck.slice();
+    sessionRatings = {};
+    syncUnknownCards();
     if (RESUME_CARD_ID) {
-        const resumeIndex = deck.findIndex(function (card) { return card.id === RESUME_CARD_ID; });
-        if (resumeIndex >= 0) currentIndex = resumeIndex;
+        const resumeId = Number(RESUME_CARD_ID);
+        const resumeIndex = deck.findIndex(function (card) { return card.id === resumeId; });
+        if (resumeIndex >= 0) {
+            currentIndex = Math.max(0, Math.min(resumeIndex, deck.length - 1));
+        }
     }
     syncFilterButtons();
     updateCard();
