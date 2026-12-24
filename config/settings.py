@@ -246,18 +246,18 @@ if DEBUG:
         },
     }
 else:
-    EMAIL_HOST = (os.environ.get('DJANGO_EMAIL_HOST') or '').strip()
-    if not EMAIL_HOST or EMAIL_HOST.lower() in ('localhost', '127.0.0.1', '::1'):
+    email_host = (os.environ.get('DJANGO_EMAIL_HOST') or '').strip()
+    if not email_host or email_host.lower() in ('localhost', '127.0.0.1', '::1'):
         logger.warning(
             'DJANGO_EMAIL_HOST is not set (or points to localhost). '
             'Password reset emails will fail until SMTP settings are provided.'
         )
-        EMAIL_HOST = EMAIL_HOST or 'localhost'
+        email_host = email_host or 'localhost'
     MAILERS = {
         'default': {
             'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
             'OPTIONS': {
-                'host': EMAIL_HOST,
+                'host': email_host,
                 'port': int(os.environ.get('DJANGO_EMAIL_PORT') or '587'),
                 'username': os.environ.get('DJANGO_EMAIL_HOST_USER', ''),
                 'password': os.environ.get('DJANGO_EMAIL_HOST_PASSWORD', ''),
