@@ -149,13 +149,7 @@
             </div>
         </div>
 
-        <!-- Mastery & self-rating -->
-        <div class="mastery-line" id="mastery-line">
-            <span class="mastery-pill" id="mastery-pill"><span class="dot"></span> <span id="mastery-label">Yeni</span></span>
-            <div class="meter"><span id="mastery-fill" style="width: 0%;"></span></div>
-            <span id="mastery-percent">0%</span>
-        </div>
-
+        <!-- Self-rating -->
         <div class="study-rating" id="study-rating" role="group" aria-label="Kartı qiymətləndir" aria-busy="false">
             <button type="button" class="btn btn-outline-glass px-3" id="rate-again-btn" title="Bu kartı bilmirəm" aria-label="Bilmirəm" aria-pressed="false">
                 <i class="fa-solid fa-xmark" aria-hidden="true"></i> Bilmirəm
@@ -390,14 +384,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const qePosition = document.getElementById('qe-position');
     const qeErrors = document.getElementById('qe-errors');
     const qeSaveBtn = document.getElementById('qe-save-btn');
-    const masteryPill = document.getElementById('mastery-pill');
-    const masteryLabel = document.getElementById('mastery-label');
-    const masteryFill = document.getElementById('mastery-fill');
-    const masteryPercent = document.getElementById('mastery-percent');
     const rateKnownBtn = document.getElementById('rate-known-btn');
     const rateAgainBtn = document.getElementById('rate-again-btn');
     const studyRating = document.getElementById('study-rating');
-    const masteryLine = document.getElementById('mastery-line');
     const counterText = document.getElementById('card-counter-text');
     const progressFill = document.getElementById('progress-fill');
     const progressBlock = document.getElementById('progress-block');
@@ -570,18 +559,6 @@ document.addEventListener('DOMContentLoaded', function() {
             if (card) sendStudyPosition(card.id);
         }
     });
-
-    function updateMastery(card) {
-        var mastery = Math.max(0, Math.min(100, card.mastery || 0));
-        var level = card.level || 0;
-        if (masteryLabel) masteryLabel.textContent = card.level_label || 'Yeni';
-        if (masteryPercent) masteryPercent.textContent = mastery + '%';
-        if (masteryFill) masteryFill.style.width = mastery + '%';
-        if (masteryPill) {
-            masteryPill.className = 'mastery-pill level-' + level;
-            masteryPill.querySelector('.dot').style.background = '';
-        }
-    }
 
     function updateStarSummary() {
         const total = starredTotal();
@@ -831,7 +808,6 @@ document.addEventListener('DOMContentLoaded', function() {
             if (progressBlock) progressBlock.classList.add('d-none');
             if (cardControls) cardControls.classList.add('d-none');
             if (studyRating) studyRating.classList.add('d-none');
-            if (masteryLine) masteryLine.classList.add('d-none');
             if (starredEmpty) starredEmpty.classList.toggle('d-none', !starredOnly);
             updateRatingState(null);
             updateRoundProgress();
@@ -843,13 +819,11 @@ document.addEventListener('DOMContentLoaded', function() {
         if (progressBlock) progressBlock.classList.remove('d-none');
         if (cardControls) cardControls.classList.remove('d-none');
         if (studyRating) studyRating.classList.remove('d-none');
-        if (masteryLine) masteryLine.classList.remove('d-none');
 
         if (currentIndex >= deck.length) {
             flashcardScene.classList.add('d-none');
             completionScreen.classList.remove('d-none');
             if (studyRating) studyRating.classList.add('d-none');
-            if (masteryLine) masteryLine.classList.add('d-none');
             updateRatingState(null);
             updateRoundProgress();
             clearStudyPosition();
@@ -888,7 +862,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 backImage.removeAttribute('src');
             }
         }
-        updateMastery(card);
         syncStarButtons(card);
         updateRatingState(card);
         // İlk ölçməni dərhal apar; sonra layout/şəkil yüklənməsi üçün təkrar yoxla.
@@ -969,9 +942,6 @@ document.addEventListener('DOMContentLoaded', function() {
             card.level = data.level;
             card.level_label = data.level_label;
             const activeCard = currentCard();
-            if (activeCard && activeCard.id === ratedCardId) {
-                updateMastery(card);
-            }
             hideStudySyncStatus();
             if (advance && ratedDeck === deck && currentIndex === ratedIndex && currentCard() && currentCard().id === ratedCardId) {
                 if (currentIndex < deck.length - 1) currentIndex++;
