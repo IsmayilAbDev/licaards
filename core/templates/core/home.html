@@ -22,13 +22,13 @@
     {% if all_tags %}
         <!-- Compact tag filters (global search lives in the top bar) -->
         <div class="tag-row li-tag-strip mb-4">
-            <a href="{% url 'home' %}{% if search_query %}?q={{ search_query }}{% endif %}"
+            <a href="{% url 'home' %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}"
                class="badge text-decoration-none {% if not selected_tag %}bg-primary text-white{% else %}bg-dark text-muted border border-secondary{% endif %} px-3 py-2 rounded-pill">
                 Hamısı
             </a>
             {% for tag in all_tags %}
-                <a href="{% url 'home' %}?tag={{ tag.name }}{% if search_query %}&q={{ search_query }}{% endif %}"
-                   class="badge text-decoration-none {% if selected_tag == tag.name %}bg-primary text-white border border-primary{% else %}bg-dark text-muted border border-secondary border-opacity-50{% endif %} px-3 py-2 rounded-pill">
+                <a href="{% url 'home' %}?tag={{ tag.name|urlencode }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}"
+                   class="badge text-decoration-none {% if selected_tag == tag.name|lower %}bg-primary text-white border border-primary{% else %}bg-dark text-muted border border-secondary border-opacity-50{% endif %} px-3 py-2 rounded-pill">
                     #{{ tag.name }}
                 </a>
             {% endfor %}
@@ -64,9 +64,12 @@
                                             </a>
                                         </li>
                                         <li>
-                                            <a class="dropdown-item" href="{% url 'duplicate_set' set.id %}">
-                                                <i class="fa-solid fa-copy me-2 text-primary"></i> Dəsti kopyala
-                                            </a>
+                                            <form method="post" action="{% url 'duplicate_set' set.id %}" class="m-0">
+                                                {% csrf_token %}
+                                                <button type="submit" class="dropdown-item">
+                                                    <i class="fa-solid fa-copy me-2 text-primary"></i> Dəsti kopyala
+                                                </button>
+                                            </form>
                                         </li>
                                     </ul>
                                 </div>
@@ -86,7 +89,7 @@
                         {% if set.tags.all %}
                             <div class="d-flex flex-wrap gap-1 mb-3">
                                 {% for tag in set.tags.all %}
-                                    <a href="{% url 'home' %}?tag={{ tag.name }}" class="badge bg-secondary bg-opacity-20 text-indigo border border-indigo border-opacity-30 text-decoration-none rounded-pill">
+                                    <a href="{% url 'home' %}?tag={{ tag.name|urlencode }}" class="badge bg-secondary bg-opacity-20 text-indigo border border-indigo border-opacity-30 text-decoration-none rounded-pill">
                                         #{{ tag.name }}
                                     </a>
                                 {% endfor %}
@@ -171,16 +174,25 @@
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Bağla"></button>
             </div>
-            <form method="post" action="{% url 'folder_list' %}" data-submit-loading>
+            <form method="post" action="{% url 'home' %}" data-submit-loading>
                 {% csrf_token %}
                 <div class="modal-body py-3">
+                    {% if form.non_field_errors %}
+                        <div class="text-danger small mb-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+                    {% endif %}
                     <div class="mb-3">
                         <label for="id_home_folder_title" class="form-label">Qovluğun adı *</label>
-                        <input type="text" name="title" id="id_home_folder_title" class="form-control form-control-lg fw-bold" maxlength="200" required placeholder="Məs: Xarici dillər, Kompüter elmləri...">
+                        <input type="text" name="title" value="{{ form.title.value|default:'' }}" id="id_home_folder_title" class="form-control form-control-lg fw-bold" maxlength="200" required placeholder="Məs: Xarici dillər, Kompüter elmləri...">
+                        {% if form.title.errors %}
+                            <div class="text-danger small mt-1">{% for error in form.title.errors %}<div>{{ error }}</div>{% endfor %}</div>
+                        {% endif %}
                     </div>
                     <div class="mb-2">
                         <label for="id_home_folder_description" class="form-label">Təsvir</label>
-                        <textarea name="description" id="id_home_folder_description" class="form-control" rows="3" placeholder="Qovluq haqqında qısa təsvir..."></textarea>
+                        <textarea name="description" id="id_home_folder_description" class="form-control" rows="3" placeholder="Qovluq haqqında qısa təsvir...">{{ form.description.value|default:'' }}</textarea>
+                        {% if form.description.errors %}
+                            <div class="text-danger small mt-1">{% for error in form.description.errors %}<div>{{ error }}</div>{% endfor %}</div>
+                        {% endif %}
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-2">
@@ -192,4 +204,15 @@
     </div>
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
+{% if form.errors %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var modalEl = document.getElementById('homeFolderModal');
+    if (window.bootstrap && modalEl) new bootstrap.Modal(modalEl).show();
+});
+</script>
+{% endif %}
 {% endblock %}

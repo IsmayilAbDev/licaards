@@ -73,20 +73,20 @@ class SetForm(forms.ModelForm):
             'language': 'Dəstin dili',
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk:
             self.fields['tags_input'].initial = self.instance.tags_as_string()
 
     def save(self, commit=True):
-        set_obj = super().save(commit=commit)
+        set_obj = super().save(commit=False)
+        if self.user is not None and not set_obj.user_id:
+            set_obj.user = self.user
         if commit:
+            set_obj.save()
             self._save_tags(set_obj)
         return set_obj
-
-    def save_m2m(self):
-        super().save_m2m()
-        self._save_tags(self.instance)
 
     def _save_tags(self, set_obj):
         tags_str = self.cleaned_data.get('tags_input', '')
@@ -280,7 +280,9 @@ class UserProfileForm(forms.ModelForm):
         return avatar
 
     def clean_daily_goal(self):
-        goal = self.cleaned_data.get('daily_goal') or 20
+        goal = self.cleaned_data.get('daily_goal')
+        if goal is None:
+            return 20
         if goal < 5 or goal > 200:
             raise forms.ValidationError('Gündəlik hədəf 5 ilə 200 arasında olmalıdır.')
         return goal

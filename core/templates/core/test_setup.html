@@ -1,6 +1,6 @@
 ﻿{% extends 'base.html' %}
 
-{% block title %}{{ scope_title|default:set.title }} - Test Ayarları · LI Caards{% endblock %}
+{% block title %}{{ scope_title }} - Test Ayarları · LI Caards{% endblock %}
 
 {% block extra_css %}
 {% endblock %}
@@ -16,7 +16,7 @@
             <i class="fa-solid fa-sliders text-info me-2"></i> Test Ayarları
         </h1>
         <p class="text-muted mb-0">
-            {{ scope_title|default:set.title }}
+            {{ scope_title }}
             <span class="badge-mode ms-2"><i class="fa-solid fa-clone me-1"></i>{{ card_count }} kart</span>
             <span class="badge-mode ms-2"><i class="fa-solid fa-star me-1"></i>{{ starred_count }} ulduzlu</span>
         </p>
@@ -223,7 +223,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     document.querySelectorAll('input[name="mode"], input[name="order"], input[name="starred"], input[name="direction"]').forEach(function (input) {
-        input.addEventListener('change', refreshActive);
+        input.addEventListener('change', function () {
+            refreshActive();
+            if (input.name === 'starred') {
+                updateRangeState();
+            }
+        });
     });
 
     // Kart üzərinə klik → radio seçilsin və vizual yenilənsin

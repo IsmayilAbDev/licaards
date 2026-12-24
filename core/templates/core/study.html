@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ scope_title|default:set.title }} - Flashcards · LI Caards{% endblock %}
+{% block title %}{{ scope_title }} - Flashcards · LI Caards{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -18,7 +18,7 @@
             <a href="{{ back_url|default:study_url }}" class="btn btn-outline-glass btn-sm li-back-link">
                 <i class="fa-solid fa-arrow-left me-1"></i> {{ back_label|default:"Bütün dəstlər" }}
             </a>
-            <h1 class="fw-bold mb-0 text-white">{{ scope_title|default:set.title }}</h1>
+            <h1 class="fw-bold mb-0 text-white">{{ scope_title }}</h1>
             <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
                 <span class="mastery-pill"><span class="dot"></span> Orta mənimsəmə {{ avg_mastery }}%</span>
             </div>
@@ -54,9 +54,12 @@
                         </a>
                     </li>
                     <li>
-                        <a class="dropdown-item" href="{% url 'duplicate_set' set.id %}">
-                            <i class="fa-solid fa-copy me-2 text-primary"></i> Dəsti kopyala
-                        </a>
+                        <form method="post" action="{% url 'duplicate_set' set.id %}" class="m-0">
+                            {% csrf_token %}
+                            <button type="submit" class="dropdown-item">
+                                <i class="fa-solid fa-copy me-2 text-primary"></i> Dəsti kopyala
+                            </button>
+                        </form>
                     </li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
@@ -151,6 +154,7 @@
                 <i class="fa-solid fa-check"></i> Bilirəm
             </button>
         </div>
+        <p id="study-sync-status" class="small text-danger text-center mt-2 mb-0 d-none" role="status" aria-live="polite"></p>
 
         <!-- Controls Toolbar -->
         <div class="d-flex justify-content-center align-items-center gap-3 mb-4" id="card-controls">
@@ -399,6 +403,21 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     let positionSaveTimer = null;
+    let syncStatusTimer = null;
+
+    function showStudySyncStatus(message) {
+        const el = document.getElementById('study-sync-status');
+        if (!el) return;
+        el.textContent = message;
+        el.classList.remove('d-none');
+        clearTimeout(syncStatusTimer);
+        syncStatusTimer = setTimeout(function () { el.classList.add('d-none'); }, 4000);
+    }
+
+    function hideStudySyncStatus() {
+        const el = document.getElementById('study-sync-status');
+        if (el) el.classList.add('d-none');
+    }
 
     function sendStudyPosition(cardId) {
         if (!STUDY_SCOPE) return;
@@ -484,9 +503,13 @@ document.addEventListener('DOMContentLoaded', function() {
         if (filterStarredBtn) filterStarredBtn.classList.toggle('active', starredOnly);
         // Filtr aktivdirsə "Testə Keç" də yalnız ulduzlu sözlərlə test açsın
         if (completionTestLink) {
-            completionTestLink.href = starredOnly
-                ? (TEST_SETUP_URL + '?starred=1')
-                : TEST_SETUP_URL;
+            if (starredOnly) {
+                const testUrl = new URL(TEST_SETUP_URL, window.location.origin);
+                testUrl.searchParams.set('starred', '1');
+                completionTestLink.href = testUrl.pathname + testUrl.search + testUrl.hash;
+            } else {
+                completionTestLink.href = TEST_SETUP_URL;
+            }
         }
     }
 
@@ -763,6 +786,9 @@ document.addEventListener('DOMContentLoaded', function() {
     function recordProgress(correct, advance) {
         const card = currentCard();
         if (!card || progressLocked) return;
+        const ratedCardId = card.id;
+        const ratedIndex = currentIndex;
+        const ratedDeck = deck;
         progressLocked = true;
         if (document.activeElement && typeof document.activeElement.blur === 'function') {
             document.activeElement.blur();
@@ -796,13 +822,16 @@ document.addEventListener('DOMContentLoaded', function() {
             card.level = data.level;
             card.level_label = data.level_label;
             updateMastery(card);
-            if (advance) {
+            hideStudySyncStatus();
+            if (advance && ratedDeck === deck && currentIndex === ratedIndex && currentCard() && currentCard().id === ratedCardId) {
                 if (currentIndex < deck.length - 1) currentIndex++;
                 else currentIndex = deck.length;
                 updateCard();
             }
         })
-        .catch(function () {})
+        .catch(function () {
+            showStudySyncStatus('Nəticə yadda saxlanmadı. Bağlantını yoxlayın.');
+        })
         .finally(function () { progressLocked = false; });
     }
 
@@ -857,6 +886,7 @@ document.addEventListener('DOMContentLoaded', function() {
             card.starred = !!data.is_starred;
             syncStarButtons(card);
             updateStarSummary();
+            hideStudySyncStatus();
 
             if (starredOnly) {
                 // Filtr aktivdirsə siyahı dərhal yenilənməlidir
@@ -870,6 +900,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .catch(function() {
             // Şəbəkə xətası → kartın əvvəlki vəziyyəti saxlanılır
             syncStarButtons(card);
+            showStudySyncStatus('Ulduz statusu yadda saxlanmadı.');
         })
         .finally(function() {
             setStarButtonsDisabled(false);
@@ -1000,6 +1031,14 @@ document.addEventListener('DOMContentLoaded', function() {
             if (file && /^image\//.test(file.type)) {
                 qeImageClear.checked = false;
                 showQuickImage(URL.createObjectURL(file));
+            }
+        });
+    }
+
+    if (qeImageClear) {
+        qeImageClear.addEventListener('change', function () {
+            if (qeImageClear.checked && qeImage) {
+                qeImage.value = '';
             }
         });
     }

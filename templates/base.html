@@ -88,7 +88,12 @@
                         <li><a class="dropdown-item" href="{% url 'password_change' %}"><i class="fa-solid fa-lock me-2"></i> Parolu dəyiş</a></li>
                         <li><a class="dropdown-item" href="{% url 'statistics' %}"><i class="fa-solid fa-chart-line me-2"></i> Statistika</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item text-danger" href="{% url 'logout' %}"><i class="fa-solid fa-right-from-bracket me-2"></i> Çıxış</a></li>
+                        <li>
+                            <form method="post" action="{% url 'logout' %}" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="dropdown-item text-danger"><i class="fa-solid fa-right-from-bracket me-2"></i> Çıxış</button>
+                            </form>
+                        </li>
                     </ul>
                 </div>
             </div>
@@ -176,6 +181,7 @@
         <main id="main-content" class="{% if user.is_authenticated %}li-content{% else %}py-4{% endif %}">
             {% block content %}{% endblock %}
         </main>
+        <div id="li-network-status" class="small text-danger text-center pb-2 d-none" role="status" aria-live="polite"></div>
 
     {% if user.is_authenticated %}
         </div>
@@ -190,6 +196,20 @@
         const LI_THEME_URL = "{% url 'update_theme' %}";
         const LI_CSRF = "{{ csrf_token }}";
         (function () {
+            function showNetworkStatus(message) {
+                var el = document.getElementById('li-network-status');
+                if (!el) return;
+                el.textContent = message;
+                el.classList.remove('d-none');
+                clearTimeout(window.__liNetworkStatusTimer);
+                window.__liNetworkStatusTimer = setTimeout(function () {
+                    el.classList.add('d-none');
+                }, 4000);
+            }
+            function hideNetworkStatus() {
+                var el = document.getElementById('li-network-status');
+                if (el) el.classList.add('d-none');
+            }
             function currentTheme() {
                 return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
             }
@@ -206,7 +226,12 @@
                                 'Content-Type': 'application/x-www-form-urlencoded'
                             },
                             body: new URLSearchParams({ theme: theme }).toString()
-                        }).catch(function () {});
+                        }).then(function (resp) {
+                            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                            hideNetworkStatus();
+                        }).catch(function () {
+                            showNetworkStatus('Tema serverdə yadda saxlanmadı.');
+                        });
                     }
                     document.querySelectorAll('.theme-option').forEach(function (option) {
                         var input = option.querySelector('input');

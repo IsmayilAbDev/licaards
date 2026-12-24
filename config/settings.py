@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import logging
 import os
 
 from django.core.exceptions import ImproperlyConfigured
@@ -18,6 +19,8 @@ import dj_database_url
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+logger = logging.getLogger(__name__)
 
 
 def env_bool(name, default=False):
@@ -180,7 +183,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Baku'
 
 USE_I18N = True
 
@@ -243,11 +246,18 @@ if DEBUG:
         },
     }
 else:
+    EMAIL_HOST = (os.environ.get('DJANGO_EMAIL_HOST') or '').strip()
+    if not EMAIL_HOST or EMAIL_HOST.lower() in ('localhost', '127.0.0.1', '::1'):
+        logger.warning(
+            'DJANGO_EMAIL_HOST is not set (or points to localhost). '
+            'Password reset emails will fail until SMTP settings are provided.'
+        )
+        EMAIL_HOST = EMAIL_HOST or 'localhost'
     MAILERS = {
         'default': {
             'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
             'OPTIONS': {
-                'host': os.environ.get('DJANGO_EMAIL_HOST', 'localhost'),
+                'host': EMAIL_HOST,
                 'port': int(os.environ.get('DJANGO_EMAIL_PORT') or '587'),
                 'username': os.environ.get('DJANGO_EMAIL_HOST_USER', ''),
                 'password': os.environ.get('DJANGO_EMAIL_HOST_PASSWORD', ''),

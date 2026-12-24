@@ -1,6 +1,6 @@
 ﻿{% extends 'base.html' %}
 
-{% block title %}{{ scope_title|default:set.title }} - Yazılı Test · LI Caards{% endblock %}
+{% block title %}{{ scope_title }} - Yazılı Test · LI Caards{% endblock %}
 
 {% block extra_css %}
 {% endblock %}
@@ -14,7 +14,7 @@
                 <i class="fa-solid fa-arrow-left me-1"></i> Ayarlara Qayıt
             </a>
             <h1 class="fw-bold mb-0 text-white">
-                <i class="fa-solid fa-keyboard text-info me-2"></i> {{ scope_title|default:set.title }}
+                <i class="fa-solid fa-keyboard text-info me-2"></i> {{ scope_title }}
             </h1>
             <span class="badge-mode mt-2 d-inline-block">
                 <i class="fa-solid fa-keyboard me-1"></i> Yazılı Rejim
@@ -398,7 +398,7 @@ document.addEventListener('DOMContentLoaded', function () {
             feedbackTitle.className = 'fw-bold mb-1 text-warning';
             feedbackTitle.textContent = 'Bağlantı xətası';
             feedbackAnswer.textContent = 'Cavabı yoxlamaq mümkün olmadı. Yenidən cəhd edin.';
-            postActions.classList.remove('d-none');
+            postActions.classList.add('d-none');
             tryAgainBtn.classList.add('d-none');
             setNextLabel();
         }

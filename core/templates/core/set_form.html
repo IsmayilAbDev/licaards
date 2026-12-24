@@ -21,6 +21,12 @@
 
     <form method="post" id="set-form" enctype="multipart/form-data">
         {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="text-danger small mb-3">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+        {% endif %}
+        {% if formset.non_form_errors %}
+            <div class="text-danger small mb-3">{% for error in formset.non_form_errors %}<div>{{ error }}</div>{% endfor %}</div>
+        {% endif %}
 
         <!-- Set Header Card -->
         <div class="glass-card p-4 mb-4">
@@ -393,12 +399,29 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    async function fetchBatchTranslations(texts, srcLang, targetLang) {
-        return translationRequest(TRANSLATE_BATCH_URL, {
-            texts: texts,
-            from: srcLang,
-            to: targetLang
-        });
+    const TRANSLATE_CHUNK_SIZE = 15;
+
+    async function fetchTranslationsInChunks(terms, srcLang, targetLang) {
+        const bySource = new Map();
+        let done = 0;
+        for (let start = 0; start < terms.length; start += TRANSLATE_CHUNK_SIZE) {
+            const chunk = terms.slice(start, start + TRANSLATE_CHUNK_SIZE);
+            const data = await translationRequest(TRANSLATE_BATCH_URL, {
+                texts: chunk,
+                from: srcLang,
+                to: targetLang
+            });
+            (data.translations || []).forEach(function (item) {
+                if (item && item.source && item.translated_text) {
+                    bySource.set(item.source, item);
+                }
+            });
+            done += chunk.length;
+            if (terms.length > TRANSLATE_CHUNK_SIZE) {
+                setTranslationStatus('Tərcümə olunur... ' + done + '/' + terms.length, '');
+            }
+        }
+        return bySource;
     }
 
     function shouldUpdateDefinition(defInput) {
@@ -502,30 +525,7 @@ document.addEventListener('DOMContentLoaded', function() {
         setTranslationStatus('Tərcümə olunur...', '');
 
         try {
-            let results;
-            try {
-                const data = await fetchBatchTranslations(terms, srcLang, targetLang);
-                results = data.translations || [];
-            } catch (batchError) {
-                // If the batch endpoint is unavailable, fall back to safe row-by-row translation.
-                let fallbackCount = 0;
-                for (const row of rows) {
-                    const button = row.querySelector('.translate-row-btn');
-                    if (button && await translateSingleRow(row, button, true)) fallbackCount += 1;
-                }
-                if (fallbackCount) {
-                    setTranslationStatus(fallbackCount + ' kart tərcümə olundu.', 'success');
-                    return;
-                }
-                throw batchError;
-            }
-
-            const bySource = new Map();
-            results.forEach(function (item) {
-                if (item && item.source && item.translated_text) {
-                    bySource.set(item.source, item);
-                }
-            });
+            const bySource = await fetchTranslationsInChunks(terms, srcLang, targetLang);
 
             let translatedCount = 0;
             rows.forEach(function (row) {
@@ -540,8 +540,11 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             if (translatedCount) {
-                const suffix = skipped ? ' ' + skipped + ' kart atlandı.' : '';
-                setTranslationStatus(translatedCount + ' kart tərcümə olundu.' + suffix, 'success');
+                const failed = rows.length - translatedCount;
+                let message = translatedCount + ' kart tərcümə olundu.';
+                if (failed) message += ' ' + failed + ' kart alınmadı.';
+                if (skipped) message += ' ' + skipped + ' kart atlandı.';
+                setTranslationStatus(message, failed ? 'error' : 'success');
             } else {
                 setTranslationStatus('Tərcümə alınmadı.', 'error');
             }
@@ -637,11 +640,15 @@ document.addEventListener('DOMContentLoaded', function() {
         const input = field.querySelector('input[type="file"]');
         const readout = field.querySelector('[data-file-name]');
         if (!readout) return;
-        if (e.target.type === 'checkbox' && e.target.checked) {
-            readout.textContent = 'Fayl seçilməyib';
-        } else {
-            readout.textContent = (input && input.files && input.files[0]) ? input.files[0].name : 'Fayl seçilməyib';
+        const clearBox = field.querySelector('input[type="checkbox"]');
+        if (e.target.type === 'checkbox') {
+            if (e.target.checked && input) {
+                input.value = '';
+            }
+        } else if (e.target === input && input && input.files && input.files[0] && clearBox) {
+            clearBox.checked = false;
         }
+        readout.textContent = (input && input.files && input.files[0]) ? input.files[0].name : 'Fayl seçilməyib';
     });
 
     // ══════════════════════════════════════════════════

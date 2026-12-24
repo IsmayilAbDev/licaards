@@ -94,13 +94,22 @@
             <form method="post" action="{% url 'folder_list' %}" data-submit-loading>
                 {% csrf_token %}
                 <div class="modal-body py-3">
+                    {% if form.non_field_errors %}
+                        <div class="text-danger small mb-2">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+                    {% endif %}
                     <div class="mb-3">
                         <label for="{{ form.title.id_for_label }}" class="form-label">Qovluğun adı *</label>
                         {{ form.title }}
+                        {% if form.title.errors %}
+                            <div class="text-danger small mt-1">{% for error in form.title.errors %}<div>{{ error }}</div>{% endfor %}</div>
+                        {% endif %}
                     </div>
                     <div class="mb-2">
                         <label for="{{ form.description.id_for_label }}" class="form-label">Təsvir</label>
                         {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="text-danger small mt-1">{% for error in form.description.errors %}<div>{{ error }}</div>{% endfor %}</div>
+                        {% endif %}
                     </div>
                 </div>
                 <div class="modal-footer border-secondary border-opacity-25 pt-3">
@@ -111,4 +120,15 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if form.errors %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var modalEl = document.getElementById('createFolderModal');
+    if (window.bootstrap && modalEl) new bootstrap.Modal(modalEl).show();
+});
+</script>
+{% endif %}
 {% endblock %}

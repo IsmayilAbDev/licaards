@@ -1062,6 +1062,29 @@ body.is-swiping-card * { cursor: grabbing !important; }
 }
 .profile-links a.text-danger { color: var(--li-red) !important; }
 .profile-links a.text-danger:hover { background: var(--li-red-soft); }
+.profile-links form { margin: 0; }
+.profile-links button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--li-muted);
+    font-size: 0.83rem;
+    font-weight: 500;
+    text-align: left;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+.profile-links button:hover {
+    background: var(--li-surface-2);
+    color: var(--li-text);
+}
+.profile-links button.text-danger { color: var(--li-red) !important; }
+.profile-links button.text-danger:hover { background: var(--li-red-soft); }
 
 .form-section { padding: 24px; }
 .form-section h5 {

@@ -95,6 +95,7 @@
 
     <!-- Sets inside this folder -->
     {% if folder_sets %}
+        <p id="folder-order-status" class="small text-danger mb-2 d-none" role="status" aria-live="polite"></p>
         {% if custom_order_active and folder_sets|length > 1 %}
             <p class="text-muted small mb-2"><i class="fa-solid fa-grip-vertical me-1"></i> Modulları sürüşdürərək və ya oxlarla sıralayın. Ən yuxarıdakı modul öyrənmədə birinci gəlir.</p>
         {% endif %}
@@ -296,7 +297,7 @@
                     <select name="add_set_id" class="form-select" required>
                         <option value="" disabled selected>-- Modul Seçin --</option>
                         {% for s in available_sets %}
-                            <option value="{{ s.id }}">{{ s.title }} ({{ s.cards.count }} kart)</option>
+                            <option value="{{ s.id }}">{{ s.title }} ({{ s.card_count }} kart)</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -367,7 +368,7 @@
                                     <i class="fa-solid fa-floppy-disk"></i>
                                 </button>
                             </form>
-                            <form method="post" action="{% url 'delete_folder_tag' folder.id tag.id %}" class="m-0" onsubmit="return confirm('“#{{ tag.name }}” teqi silinsin? Modullar silinməyəcək.');">
+                            <form method="post" action="{% url 'delete_folder_tag' folder.id tag.id %}" class="m-0" onsubmit="return confirm('Bu teq silinsin? Modullar silinməyəcək.');">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-sm btn-outline-glass text-danger" title="Teqi sil">
                                     <i class="fa-solid fa-trash"></i>
@@ -427,6 +428,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const reorderUrl = "{% url 'reorder_folder_sets' folder.id %}";
     const csrfToken = "{{ csrf_token }}";
     let draggedRow = null;
+    let dropHandled = false;
 
     function currentOrder() {
         return Array.from(list.querySelectorAll('.module-row')).map(function (row) {
@@ -434,16 +436,54 @@ document.addEventListener('DOMContentLoaded', function () {
         }).filter(function (id) { return !Number.isNaN(id); });
     }
 
+    const orderStatus = document.getElementById('folder-order-status');
+    let orderSaving = false;
+    let pendingOrder = null;
+    let orderStatusTimer = null;
+
+    function showOrderStatus(message) {
+        if (!orderStatus) return;
+        orderStatus.textContent = message;
+        orderStatus.classList.remove('d-none');
+        clearTimeout(orderStatusTimer);
+        orderStatusTimer = setTimeout(function () {
+            orderStatus.classList.add('d-none');
+        }, 4000);
+    }
+
+    function hideOrderStatus() {
+        if (orderStatus) orderStatus.classList.add('d-none');
+    }
+
     function saveOrder() {
+        pendingOrder = currentOrder();
+        if (orderSaving) return;
+        flushOrder();
+    }
+
+    function flushOrder() {
+        if (pendingOrder === null) return;
+        const order = pendingOrder;
+        pendingOrder = null;
+        orderSaving = true;
         fetch(reorderUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRFToken': csrfToken
             },
-            body: JSON.stringify({ order: currentOrder() })
+            body: JSON.stringify({ order: order })
+        }).then(function (resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return resp.json();
+        }).then(function (data) {
+            if (!data || !data.ok) throw new Error('Saxlanmadı');
+            hideOrderStatus();
         }).catch(function () {
-            window.location.reload();
+            showOrderStatus('Sıra yadda saxlanmadı. Yenidən cəhd edin.');
+        }).finally(function () {
+            orderSaving = false;
+            flushOrder();
         });
     }
 
@@ -463,6 +503,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const row = event.target.closest('.module-row');
         if (!row) return;
         draggedRow = row;
+        dropHandled = false;
         row.classList.add('is-dragging');
         if (event.dataTransfer) {
             event.dataTransfer.effectAllowed = 'move';
@@ -483,6 +524,7 @@ document.addEventListener('DOMContentLoaded', function () {
     list.addEventListener('drop', function (event) {
         if (!draggedRow) return;
         event.preventDefault();
+        dropHandled = true;
         saveOrder();
     });
 
@@ -490,7 +532,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (draggedRow) {
             draggedRow.classList.remove('is-dragging');
             draggedRow = null;
+            if (!dropHandled) {
+                saveOrder();
+            }
         }
+        dropHandled = false;
     });
 
     list.querySelectorAll('.folder-move-up').forEach(function (button) {

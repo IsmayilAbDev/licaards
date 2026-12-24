@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Q, Avg, Sum
 from django.db.models.functions import TruncDate
 from django.http import JsonResponse
@@ -15,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
-from django.utils.http import urlencode
+from django.utils.http import urlencode, url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_http_methods
 from .models import (Set, Card, Folder, Tag, UserProfile, CardProgress,
                      StudyPosition, StudyEvent, register_study_event, LANGUAGE_CHOICES, THEME_CHOICES)
@@ -74,6 +75,19 @@ LANG_BCP47 = {
 def _profile(user):
     profile, _ = UserProfile.objects.get_or_create(user=user)
     return profile
+
+
+def _positive_int(value):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
+def _get_owned_set(request, set_id):
+    """Yalnız cari istifadəçiyə məxsus dəsti qaytarır; başqasınınkı 404 olur."""
+    return get_object_or_404(Set, id=set_id, user=request.user)
 
 
 def _tts_lang(set_obj=None, profile=None):
@@ -281,22 +295,30 @@ def translate_batch_view(request):
 @login_required
 def home(request):
     """Ana səhifə - istifadəçinin bütün dəstləri, teq və axtarış filtri"""
-    selected_tag = request.GET.get('tag', '').strip().lower()
+    folder_form = FolderForm()
+    if request.method == 'POST':
+        folder_form = FolderForm(request.POST)
+        if folder_form.is_valid():
+            folder = folder_form.save(commit=False)
+            folder.user = request.user
+            folder.save()
+            return redirect('folder_detail', folder_id=folder.id)
+    selected_tag = request.GET.get('tag', '').strip().lstrip('#').lower()
     search_query = request.GET.get('q', '').strip()
 
-    user_sets = Set.objects.filter(user=request.user).annotate(card_count=Count('cards')).prefetch_related('tags')
+    user_sets = Set.objects.filter(user=request.user).annotate(card_count=Count('cards', distinct=True)).prefetch_related('tags')
 
     if selected_tag:
-        user_sets = user_sets.filter(tags__name=selected_tag)
+        user_sets = user_sets.filter(tags__name__iexact=selected_tag)
 
     if search_query:
         user_sets = user_sets.filter(
             Q(title__icontains=search_query) |
             Q(description__icontains=search_query) |
             Q(tags__name__icontains=search_query)
-        ).distinct()
+        )
 
-    user_sets = user_sets.order_by('-created_at')
+    user_sets = user_sets.distinct().order_by('-created_at')
     all_tags = Tag.objects.filter(sets__user=request.user).distinct()
     page_obj = Paginator(user_sets, 12).get_page(request.GET.get('page'))
 
@@ -309,6 +331,7 @@ def home(request):
     return render(request, 'core/home.html', {
         'sets': page_obj,
         'page_obj': page_obj,
+        'form': folder_form,
         'all_tags': all_tags,
         'selected_tag': selected_tag,
         'search_query': search_query,
@@ -324,23 +347,21 @@ def create_set(request):
     folder = None
     folder_id = request.GET.get('folder') or request.POST.get('folder')
     if folder_id:
-        folder = Folder.objects.filter(id=folder_id, user=request.user).first()
+        folder_pk = _positive_int(folder_id)
+        if folder_pk:
+            folder = Folder.objects.filter(id=folder_pk, user=request.user).first()
 
     if request.method == 'POST':
-        form = SetForm(request.POST)
+        form = SetForm(request.POST, user=request.user)
         formset = CardFormSet(request.POST, request.FILES)
         if form.is_valid() and formset.is_valid():
-            set_obj = form.save(commit=False)
-            set_obj.user = request.user
-            set_obj.save()
-            form.save_m2m()
-            formset.instance = set_obj
-            formset.save()
+            with transaction.atomic():
+                set_obj = form.save()
+                formset.instance = set_obj
+                formset.save()
+                if folder:
+                    _folder_add_set(folder, set_obj)
             if folder:
-                folder.sets.add(set_obj)
-                set_tags = list(set_obj.tags.all())
-                if set_tags:
-                    folder.tags.add(*set_tags)
                 return redirect('folder_detail', folder_id=folder.id)
             return redirect('study', set_id=set_obj.id)
     else:
@@ -358,14 +379,19 @@ def create_set(request):
 @login_required
 def edit_set(request, set_id):
     """Mövcud kart dəstini və kartları redaktə etmək"""
-    set_obj = get_object_or_404(Set, id=set_id, user=request.user)
+    set_obj = _get_owned_set(request, set_id)
 
     if request.method == 'POST':
         form = SetForm(request.POST, instance=set_obj)
         formset = CardFormSet(request.POST, request.FILES, instance=set_obj)
         if form.is_valid() and formset.is_valid():
-            form.save()
-            formset.save()
+            with transaction.atomic():
+                form.save()
+                formset.save()
+                set_tags = list(set_obj.tags.all())
+                if set_tags:
+                    for folder in set_obj.folders.all():
+                        folder.tags.add(*set_tags)
             return redirect('study', set_id=set_obj.id)
     else:
         form = SetForm(instance=set_obj)
@@ -402,55 +428,68 @@ def quick_edit_card(request, set_id, card_id):
 @login_required
 def delete_set(request, set_id):
     """Kart dəstini silmək"""
-    set_obj = get_object_or_404(Set, id=set_id, user=request.user)
+    set_obj = _get_owned_set(request, set_id)
     if request.method == 'POST':
         set_obj.delete()
         return redirect('home')
     return render(request, 'core/set_confirm_delete.html', {'set': set_obj})
 
 @login_required
+@require_POST
 def duplicate_set(request, set_id):
     """Kart dəstinin tam kopyasını (dublikatını) çıxarmaq"""
-    original_set = get_object_or_404(Set, id=set_id, user=request.user)
+    original_set = _get_owned_set(request, set_id)
+    suffix = ' (Kopya)'
+    title = original_set.title
+    if len(title) + len(suffix) > 200:
+        title = title[:200 - len(suffix)].rstrip()
 
-    new_set = Set.objects.create(
-        user=request.user,
-        title=f"{original_set.title} (Kopya)",
-        description=original_set.description,
-        language=original_set.language,
-    )
-    new_set.tags.set(original_set.tags.all())
-
-    for c in original_set.cards.order_by('position', 'id'):
-        Card.objects.create(
-            set=new_set,
-            term=c.term,
-            definition=c.definition,
-            accepted_answers=c.accepted_answers,
-            custom_options=list(c.custom_options or []),
-            is_starred=c.is_starred,
-            position=c.position,
-            image=c.image,
-            image_side=c.image_side,
+    with transaction.atomic():
+        new_set = Set.objects.create(
+            user=request.user,
+            title=f"{title}{suffix}",
+            description=original_set.description,
+            language=original_set.language,
         )
+        new_set.tags.set(original_set.tags.all())
+
+        for c in original_set.cards.order_by('position', 'id'):
+            Card.objects.create(
+                set=new_set,
+                term=c.term,
+                definition=c.definition,
+                accepted_answers=c.accepted_answers,
+                custom_options=list(c.custom_options or []),
+                is_starred=c.is_starred,
+                position=c.position,
+                image=c.image,
+                image_side=c.image_side,
+            )
 
     return redirect('edit_set', set_id=new_set.id)
 
 @login_required
 def manage_set_folders(request, set_id):
     """Dəstin hansı qovluqlarda olmasını idarə etmək"""
-    set_obj = get_object_or_404(Set, id=set_id, user=request.user)
-    user_folders = Folder.objects.filter(user=request.user)
+    set_obj = _get_owned_set(request, set_id)
+    user_folders = Folder.objects.filter(user=request.user).annotate(set_count=Count('sets'))
     
     if request.method == 'POST':
         selected_folder_ids = request.POST.getlist('folder_ids')
-        for folder in user_folders:
-            if str(folder.id) in selected_folder_ids:
-                _folder_add_set(folder, set_obj)
-            else:
-                _folder_remove_set(folder, set_obj)
+        with transaction.atomic():
+            for folder in user_folders:
+                if str(folder.id) in selected_folder_ids:
+                    _folder_add_set(folder, set_obj)
+                else:
+                    _folder_remove_set(folder, set_obj)
         
-        next_url = request.POST.get('next') or redirect('study', set_id=set_obj.id).url
+        next_url = request.POST.get('next') or ''
+        if not next_url or not url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            next_url = reverse('study', args=[set_obj.id])
         return redirect(next_url)
 
     set_folder_ids = set_obj.folders.values_list('id', flat=True)
@@ -499,7 +538,7 @@ def _ordered_folder_sets(folder, tag=None):
     sets_qs = folder.sets.all()
     if tag is not None:
         sets_qs = sets_qs.filter(tags=tag)
-    sets = list(sets_qs.prefetch_related('tags'))
+    sets = list(sets_qs.prefetch_related('tags', 'cards'))
     by_id = {set_obj.id: set_obj for set_obj in sets}
     ordered = []
     seen = set()
@@ -526,7 +565,7 @@ def _folder_scope(request, folder):
     sets = _ordered_folder_sets(folder, tag)
     cards = []
     for set_obj in sets:
-        cards.extend(set_obj.cards.order_by('position', 'id'))
+        cards.extend(set_obj.cards.all())
 
     title = folder.title
     if tag:
@@ -574,11 +613,15 @@ def folder_detail(request, folder_id):
         remove_set_id = request.POST.get('remove_set_id')
         
         if add_set_id:
-            set_to_add = get_object_or_404(Set, id=add_set_id, user=request.user)
-            _folder_add_set(folder, set_to_add)
+            add_pk = _positive_int(add_set_id)
+            if add_pk:
+                set_to_add = get_object_or_404(Set, id=add_pk, user=request.user)
+                _folder_add_set(folder, set_to_add)
         elif remove_set_id:
-            set_to_remove = get_object_or_404(Set, id=remove_set_id, user=request.user)
-            _folder_remove_set(folder, set_to_remove)
+            remove_pk = _positive_int(remove_set_id)
+            if remove_pk:
+                set_to_remove = get_object_or_404(Set, id=remove_pk, user=request.user)
+                _folder_remove_set(folder, set_to_remove)
             
         return redirect('folder_detail', folder_id=folder.id)
 
@@ -634,7 +677,7 @@ def folder_detail(request, folder_id):
 
     available_sets = Set.objects.filter(user=request.user).exclude(
         id__in=folder.sets.values_list('id', flat=True)
-    )
+    ).annotate(card_count=Count('cards', distinct=True))
     scope_set_count = (
         folder.sets.filter(tags=active_tag).count()
         if active_tag else folder.sets.count()
@@ -676,19 +719,18 @@ def rename_folder_tag(request, folder_id, tag_id):
     tag = get_object_or_404(Tag, id=tag_id, folders=folder)
 
     name = ' '.join((request.POST.get('name') or '').strip().lstrip('#').split())[:50]
-    if name:
-        existing = Tag.objects.filter(name__iexact=name).exclude(id=tag.id).first()
-        if existing:
-            folder.tags.add(existing)
-            for set_obj in folder.sets.filter(tags=tag):
-                set_obj.tags.add(existing)
+    if name and name != tag.name:
+        with transaction.atomic():
+            target = Tag.objects.filter(name__iexact=name).exclude(id=tag.id).first()
+            if target is None:
+                target = Tag.objects.create(name=name)
+            folder.tags.add(target)
+            for set_obj in Set.objects.filter(user=request.user, tags=tag):
+                set_obj.tags.add(target)
                 set_obj.tags.remove(tag)
             folder.tags.remove(tag)
             if not tag.folders.exists() and not tag.sets.exists():
                 tag.delete()
-        else:
-            tag.name = name
-            tag.save(update_fields=['name'])
 
     return redirect('folder_detail', folder_id=folder.id)
 
@@ -717,11 +759,12 @@ def update_set_tags(request, folder_id, set_id):
     set_obj = get_object_or_404(Set, id=set_id, user=request.user, folders=folder)
     selected_ids = [int(value) for value in request.POST.getlist('tag_ids') if value.isdigit()]
 
-    set_tags = list(set_obj.tags.all())
-    if set_tags:
-        folder.tags.add(*set_tags)
-    set_obj.tags.remove(*folder.tags.exclude(id__in=selected_ids))
-    set_obj.tags.add(*folder.tags.filter(id__in=selected_ids))
+    with transaction.atomic():
+        set_tags = list(set_obj.tags.all())
+        if set_tags:
+            folder.tags.add(*set_tags)
+        set_obj.tags.remove(*folder.tags.exclude(id__in=selected_ids))
+        set_obj.tags.add(*folder.tags.filter(id__in=selected_ids))
 
     return redirect('folder_detail', folder_id=folder.id)
 
@@ -745,6 +788,8 @@ def reorder_folder_sets(request, folder_id):
     try:
         payload = json.loads(request.body or '{}')
     except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'Yanlış məlumat'}, status=400)
+    if not isinstance(payload, dict) or not isinstance(payload.get('order', []), list):
         return JsonResponse({'ok': False, 'error': 'Yanlış məlumat'}, status=400)
 
     valid_ids = list(folder.sets.values_list('id', flat=True))
@@ -1106,7 +1151,7 @@ def delete_folder(request, folder_id):
 @login_required
 def study(request, set_id):
     """Öyrənmə səhifəsi - 3D Flashcard rejimi"""
-    set_obj = get_object_or_404(Set, id=set_id)
+    set_obj = _get_owned_set(request, set_id)
     cards = list(set_obj.cards.order_by('position', 'id'))
     progress_map = {
         p.card_id: p for p in CardProgress.objects.filter(user=request.user, card__in=cards)
@@ -1155,10 +1200,14 @@ def save_study_position(request):
     if not scope_key.startswith(('set:', 'folder:')):
         return JsonResponse({'ok': False, 'error': 'Yanlış scope'}, status=400)
 
-    card_id = (request.POST.get('card_id') or '').strip()
-    if not card_id:
+    card_id_raw = (request.POST.get('card_id') or '').strip()
+    if not card_id_raw:
         StudyPosition.objects.filter(user=request.user, scope_key=scope_key).delete()
         return JsonResponse({'ok': True})
+
+    card_id = _positive_int(card_id_raw)
+    if not card_id:
+        return JsonResponse({'ok': False, 'error': 'Yanlış kart ID-si'}, status=400)
 
     card = Card.objects.filter(id=card_id, set__user=request.user).first()
     if card is None:
@@ -1509,7 +1558,7 @@ def _question_side(card, direction):
     return card.term, card.definition
 
 
-def _distractor_pool(card, cards, direction, user):
+def _distractor_pool(card, cards, direction, user, fallback_pool=None):
     """Yanlış variantlar: əvvəl istifadəçinin öz variantları, sonra real kartlar."""
     field = 'definition' if direction == 'term_to_def' else 'term'
     _, correct = _question_side(card, direction)
@@ -1537,8 +1586,11 @@ def _distractor_pool(card, cards, direction, user):
     if len(custom) + len(auto) < 3:
         # Dəstdə kifayət qədər kart yoxdursa, istifadəçinin digər dəstlərindən
         # real variantlar götürülür. Süni "Səhv Cavab A" yaradılmır.
-        extras = (Card.objects.filter(set__user=user)
-                  .exclude(id=card.id).order_by('?')[:40])
+        if fallback_pool is not None:
+            extras = fallback_pool()
+        else:
+            extras = (Card.objects.filter(set__user=user)
+                      .exclude(id=card.id).order_by('?')[:40])
         for other in extras:
             add(getattr(other, field), auto)
             if len(custom) + len(auto) >= 3:
@@ -1547,9 +1599,9 @@ def _distractor_pool(card, cards, direction, user):
     return custom, auto
 
 
-def _build_mc_question(card, cards, direction, user):
+def _build_mc_question(card, cards, direction, user, fallback_pool=None):
     prompt, answer = _question_side(card, direction)
-    custom, auto = _distractor_pool(card, cards, direction, user)
+    custom, auto = _distractor_pool(card, cards, direction, user, fallback_pool)
     random.shuffle(custom)
     random.shuffle(auto)
     distractors = custom[:3]
@@ -1583,7 +1635,7 @@ def _build_mc_question(card, cards, direction, user):
     }
 
 
-def _build_tf_question(card, cards, direction, user):
+def _build_tf_question(card, cards, direction, user, fallback_pool=None):
     prompt, answer = _question_side(card, direction)
     candidates = []
     used = {_normalize_answer(answer)}
@@ -1597,8 +1649,11 @@ def _build_tf_question(card, cards, direction, user):
             candidates.append(candidate)
 
     if not candidates:
-        extras = (Card.objects.filter(set__user=user)
-                  .exclude(id=card.id).order_by('?')[:20])
+        if fallback_pool is not None:
+            extras = fallback_pool()
+        else:
+            extras = (Card.objects.filter(set__user=user)
+                      .exclude(id=card.id).order_by('?')[:20])
         for other in extras:
             candidate = other.definition if direction == 'term_to_def' else other.term
             key = _normalize_answer(candidate)
@@ -1634,7 +1689,7 @@ def _build_tf_question(card, cards, direction, user):
     }
 
 
-def _build_written_question(card, cards, direction, user):
+def _build_written_question(card, cards, direction, user, fallback_pool=None):
     prompt, _answer = _question_side(card, direction)
     return {
         'card_id': card.id,
@@ -1651,12 +1706,23 @@ def _build_written_question(card, cards, direction, user):
 
 
 def _build_questions(cards, mode, direction, user):
+    fallback_cache = []
+    fallback_loaded = {'done': False}
+
+    def fallback_pool():
+        if not fallback_loaded['done']:
+            fallback_cache.extend(
+                Card.objects.filter(set__user=user).order_by('?')[:40]
+            )
+            fallback_loaded['done'] = True
+        return fallback_cache
+
     if mode == 'mc':
-        return [_build_mc_question(c, cards, direction, user) for c in cards]
+        return [_build_mc_question(c, cards, direction, user, fallback_pool) for c in cards]
     if mode == 'tf':
-        return [_build_tf_question(c, cards, direction, user) for c in cards]
+        return [_build_tf_question(c, cards, direction, user, fallback_pool) for c in cards]
     if mode == 'written':
-        return [_build_written_question(c, cards, direction, user) for c in cards]
+        return [_build_written_question(c, cards, direction, user, fallback_pool) for c in cards]
 
     # mixed: hər üç tip növbəli şəkildə qarışdırılır
     types = ['mc', 'written', 'tf']
@@ -1670,13 +1736,13 @@ def _build_questions(cards, mode, direction, user):
         'tf': _build_tf_question,
         'written': _build_written_question,
     }
-    return [builders[t](card, cards, direction, user) for card, t in zip(cards, types)]
+    return [builders[t](card, cards, direction, user, fallback_pool) for card, t in zip(cards, types)]
 
 
 @login_required
 def test_setup(request, set_id):
     """Test başlamazdan əvvəl rejim, istiqamət və sual sırası seçim ekranı."""
-    set_obj = get_object_or_404(Set, id=set_id)
+    set_obj = _get_owned_set(request, set_id)
     card_count = set_obj.cards.count()
     starred_count = set_obj.cards.filter(is_starred=True).count()
 
@@ -1734,7 +1800,7 @@ def test_setup(request, set_id):
 @login_required
 def written_mode(request, set_id):
     """Yazılı Test Rejimi — cavabı istifadəçi özü yazır."""
-    set_obj = get_object_or_404(Set, id=set_id)
+    set_obj = _get_owned_set(request, set_id)
 
     order = request.GET.get('order', 'random')
     if order not in ('sequential', 'random'):
@@ -1790,7 +1856,9 @@ def written_mode(request, set_id):
 @require_POST
 def check_answer(request):
     """Yazılı cavabı serverdə yoxlayır və nəticəni qeyd edir."""
-    card_id = request.POST.get('card_id')
+    card_id = _positive_int((request.POST.get('card_id') or '').strip())
+    if not card_id:
+        return JsonResponse({'error': 'Yanlış kart ID-si'}, status=400)
     user_answer = request.POST.get('answer', '')
     direction = request.POST.get('direction', 'term_to_def')
     if direction not in ('term_to_def', 'def_to_term'):
@@ -1832,7 +1900,7 @@ def check_answer(request):
 @login_required
 def quiz_mode(request, set_id):
     """Test / İmtahan Rejimi — çoxseçimli, true/false və qarışıq."""
-    set_obj = get_object_or_404(Set, id=set_id)
+    set_obj = _get_owned_set(request, set_id)
 
     order = request.GET.get('order', 'random')
     if order not in ('sequential', 'random'):
@@ -1890,7 +1958,7 @@ def quiz_mode(request, set_id):
 @login_required
 def match_mode(request, set_id):
     """Söz-Tərif Uyğunlaşdırma Oyunu (Match Game)"""
-    set_obj = get_object_or_404(Set, id=set_id)
+    set_obj = _get_owned_set(request, set_id)
     cards = list(set_obj.cards.all())
     
     selected_cards = random.sample(cards, min(len(cards), 6))
@@ -1935,6 +2003,7 @@ def login_view(request):
         form = AuthenticationForm()
     return render(request, 'core/login.html', {'form': form})
 
+@require_POST
 def logout_view(request):
     logout(request)
     return redirect('login')

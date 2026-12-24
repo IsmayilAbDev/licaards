@@ -1,6 +1,6 @@
 ﻿{% extends 'base.html' %}
 
-{% block title %}{{ scope_title|default:set.title }} - Test Rejimi · LI Caards{% endblock %}
+{% block title %}{{ scope_title }} - Test Rejimi · LI Caards{% endblock %}
 
 {% block extra_css %}
 {% endblock %}
@@ -13,7 +13,7 @@
             <a href="{{ setup_url }}{% if setup_query %}?{{ setup_query }}{% endif %}" class="btn btn-outline-glass btn-sm li-back-link">
                 <i class="fa-solid fa-arrow-left me-1"></i> Ayarlara Qayıt
             </a>
-            <h1 class="fw-bold mb-0 text-white"><i class="fa-solid fa-square-check text-info me-2"></i> {{ scope_title|default:set.title }}</h1>
+            <h1 class="fw-bold mb-0 text-white"><i class="fa-solid fa-square-check text-info me-2"></i> {{ scope_title }}</h1>
             <span class="badge-mode mt-2 d-inline-block">
                 <i class="fa-solid fa-list-check me-1"></i>
                 {% if mode == 'tf' %}Düzgün / Səhv{% elif mode == 'mixed' %}Qarışıq Test{% else %}Çoxseçimli Test{% endif %}
@@ -41,6 +41,8 @@
             </span>
         </div>
     </div>
+
+    <p id="quiz-sync-status" class="small text-danger text-end mb-2 d-none" role="status" aria-live="polite"></p>
 
     <!-- Quiz Question Container -->
     <div id="quiz-container">
@@ -234,6 +236,21 @@ document.addEventListener('DOMContentLoaded', function () {
         loadQuestion();
     }
 
+    let syncStatusTimer = null;
+    function showQuizSyncStatus(message) {
+        const el = document.getElementById('quiz-sync-status');
+        if (!el) return;
+        el.textContent = message;
+        el.classList.remove('d-none');
+        clearTimeout(syncStatusTimer);
+        syncStatusTimer = setTimeout(function () { el.classList.add('d-none'); }, 4000);
+    }
+
+    function hideQuizSyncStatus() {
+        const el = document.getElementById('quiz-sync-status');
+        if (el) el.classList.add('d-none');
+    }
+
     function sendProgress(q, correct) {
         if (!q || q.type === 'written') return;
         fetch(PROGRESS_URL, {
@@ -247,7 +264,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 correct: correct ? '1' : '0',
                 mode: MODE === 'mixed' ? 'mixed' : (q.type === 'tf' ? 'tf' : 'quiz')
             }).toString()
-        }).catch(function () {});
+        }).then(function (resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            hideQuizSyncStatus();
+        }).catch(function () {
+            showQuizSyncStatus('Nəticə yadda saxlanmadı. Bağlantını yoxlayın.');
+        });
     }
 
     function recordCorrect(q) {
@@ -515,6 +537,7 @@ document.addEventListener('DOMContentLoaded', function () {
             answered = false;
             writtenSubmit.disabled = false;
             writtenInput.disabled = false;
+            return;
         }
 
         nextActionContainer.classList.remove('d-none');

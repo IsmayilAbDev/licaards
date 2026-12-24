@@ -12,9 +12,11 @@ import json
 import logging
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, as_completed
 from typing import Iterable
 
 from django.core.cache import cache
@@ -27,6 +29,8 @@ logger = logging.getLogger(__name__)
 MAX_TEXT_LENGTH = 2000
 MAX_BATCH_SIZE = 100
 DEFAULT_TIMEOUT = int(os.environ.get('TRANSLATION_TIMEOUT') or '8')
+TRANSLATION_DEADLINE = float(os.environ.get('TRANSLATION_DEADLINE') or '20')
+MYMEMORY_MAX_WORKERS = max(1, int(os.environ.get('MYMEMORY_WORKERS') or '8'))
 LANG_RE = re.compile(r'^[a-z]{2,3}(?:-[a-z]{2,4})?$')
 PROVIDER_NAMES = {'google', 'azure', 'deepl', 'mymemory'}
 
@@ -140,30 +144,50 @@ def _deepl_translate(texts: list[str], source: str, target: str) -> list[str]:
     return [item.get('text', '') for item in translations]
 
 
+def _mymemory_one(text: str, source: str, target: str) -> str:
+    params = {'q': text, 'langpair': f'{source}|{target}'}
+    email = os.environ.get('MYMEMORY_EMAIL')
+    if email:
+        params['de'] = email
+    request = urllib.request.Request(
+        'https://api.mymemory.translated.net/get?' + urllib.parse.urlencode(params),
+        headers={'User-Agent': 'LI-Caards/1.0'},
+    )
+    payload = _read_json(request)
+    translated = (payload.get('responseData') or {}).get('translatedText', '')
+    if not translated or 'MYMEMORY WARNING' in translated.upper():
+        raise TranslationError('MyMemory tərcümə limiti dolub və ya cavab boşdur.')
+    return translated
+
+
 def _mymemory_translate(texts: list[str], source: str, target: str) -> list[str]:
-    results = []
-    failures = 0
+    """MyMemory sorğularını məhdud paralelliklə və ümumi deadline ilə yerinə yetirir."""
+    results = [''] * len(texts)
     last_error = ''
-    for text in texts:
-        try:
-            params = {'q': text, 'langpair': f'{source}|{target}'}
-            email = os.environ.get('MYMEMORY_EMAIL')
-            if email:
-                params['de'] = email
-            request = urllib.request.Request(
-                'https://api.mymemory.translated.net/get?' + urllib.parse.urlencode(params),
-                headers={'User-Agent': 'LI-Caards/1.0'},
-            )
-            payload = _read_json(request)
-            translated = (payload.get('responseData') or {}).get('translatedText', '')
-            if not translated or 'MYMEMORY WARNING' in translated.upper():
-                raise TranslationError('MyMemory tərcümə limiti dolub və ya cavab boşdur.')
-            results.append(translated)
-        except (TranslationError, urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError) as exc:
-            failures += 1
-            last_error = str(exc)
-            results.append('')
-    if failures == len(texts):
+    deadline = time.monotonic() + TRANSLATION_DEADLINE
+    workers = max(1, min(MYMEMORY_MAX_WORKERS, len(texts)))
+    executor = ThreadPoolExecutor(max_workers=workers)
+    futures = {
+        executor.submit(_mymemory_one, text, source, target): index
+        for index, text in enumerate(texts)
+    }
+    succeeded = 0
+    try:
+        remaining = max(0.0, deadline - time.monotonic())
+        for future in as_completed(futures, timeout=remaining):
+            index = futures[future]
+            try:
+                results[index] = future.result()
+                succeeded += 1
+            except (TranslationError, urllib.error.URLError, TimeoutError, ValueError, KeyError, OSError) as exc:
+                last_error = str(exc)
+    except FuturesTimeoutError:
+        last_error = last_error or 'MyMemory tərcümə xidməti vaxtında cavab vermədi.'
+    finally:
+        for future in futures:
+            future.cancel()
+        executor.shutdown(wait=False, cancel_futures=True)
+    if succeeded == 0:
         raise TranslationError(last_error or 'MyMemory tərcümə xidməti cavab vermədi.')
     return results
 

@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -283,38 +283,41 @@ def register_study_event(user, card, mode='study', is_correct=True, response_ms=
     now = timezone.now()
     today = timezone.localdate()
 
-    progress, _ = CardProgress.objects.get_or_create(user=user, card=card)
-    if is_correct:
-        progress.mastery = min(100, (progress.mastery or 0) + (10 if progress.attempts == 0 else 12))
-        progress.correct_count += 1
-        progress.consecutive_correct += 1
-    else:
-        progress.mastery = max(0, (progress.mastery or 0) - 18)
-        progress.wrong_count += 1
-        progress.consecutive_correct = 0
-    progress.attempts += 1
-    progress.level = mastery_level(progress.mastery)
-    progress.last_mode = mode
-    progress.last_reviewed = now
-    interval_days = {0: 0, 1: 1, 2: 2, 3: 4, 4: 7, 5: 14}.get(progress.level, 1)
-    progress.next_review = now + timedelta(days=interval_days)
-    progress.save()
-
-    StudyEvent.objects.create(
-        user=user, set=card.set, card=card, mode=mode,
-        is_correct=bool(is_correct), response_ms=max(0, int(response_ms or 0))
-    )
-
-    profile, _ = UserProfile.objects.get_or_create(user=user)
-    if profile.last_study_date != today:
-        if profile.last_study_date and (today - profile.last_study_date).days == 1:
-            profile.streak_count += 1
+    with transaction.atomic():
+        progress, _ = CardProgress.objects.get_or_create(user=user, card=card)
+        progress = CardProgress.objects.select_for_update().get(pk=progress.pk)
+        if is_correct:
+            progress.mastery = min(100, (progress.mastery or 0) + (10 if progress.attempts == 0 else 12))
+            progress.correct_count += 1
+            progress.consecutive_correct += 1
         else:
-            profile.streak_count = 1
-        profile.longest_streak = max(profile.longest_streak, profile.streak_count)
-        profile.last_study_date = today
-        profile.total_study_days += 1
-        profile.save(update_fields=['streak_count', 'longest_streak', 'last_study_date', 'total_study_days', 'updated_at'])
+            progress.mastery = max(0, (progress.mastery or 0) - 18)
+            progress.wrong_count += 1
+            progress.consecutive_correct = 0
+        progress.attempts += 1
+        progress.level = mastery_level(progress.mastery)
+        progress.last_mode = mode
+        progress.last_reviewed = now
+        interval_days = {0: 0, 1: 1, 2: 2, 3: 4, 4: 7, 5: 14}.get(progress.level, 1)
+        progress.next_review = now + timedelta(days=interval_days)
+        progress.save()
+
+        StudyEvent.objects.create(
+            user=user, set=card.set, card=card, mode=mode,
+            is_correct=bool(is_correct), response_ms=max(0, int(response_ms or 0))
+        )
+
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile = UserProfile.objects.select_for_update().get(pk=profile.pk)
+        if profile.last_study_date != today:
+            if profile.last_study_date and (today - profile.last_study_date).days == 1:
+                profile.streak_count += 1
+            else:
+                profile.streak_count = 1
+            profile.longest_streak = max(profile.longest_streak, profile.streak_count)
+            profile.last_study_date = today
+            profile.total_study_days += 1
+            profile.save(update_fields=['streak_count', 'longest_streak', 'last_study_date', 'total_study_days', 'updated_at'])
 
     return progress
 

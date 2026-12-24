@@ -41,7 +41,10 @@
 
             <div class="profile-links">
                 <a href="{% url 'statistics' %}"><i class="fa-solid fa-chart-line"></i> Statistika</a>
-                <a href="{% url 'logout' %}" class="text-danger"><i class="fa-solid fa-right-from-bracket"></i> Çıxış</a>
+                <form method="post" action="{% url 'logout' %}" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="text-danger"><i class="fa-solid fa-right-from-bracket"></i> Çıxış</button>
+                </form>
             </div>
         </aside>
 
@@ -152,11 +155,15 @@ document.addEventListener('DOMContentLoaded', function () {
         var readout = field.querySelector('[data-file-name]');
         if (!input || !readout) return;
         field.addEventListener('change', function (e) {
-            if (e.target.type === 'checkbox' && e.target.checked) {
-                readout.textContent = 'Fayl seçilməyib';
-            } else {
-                readout.textContent = (input.files && input.files[0]) ? input.files[0].name : 'Fayl seçilməyib';
+            var clearBox = field.querySelector('input[type="checkbox"]');
+            if (e.target.type === 'checkbox') {
+                if (e.target.checked && input) {
+                    input.value = '';
+                }
+            } else if (e.target === input && input && input.files && input.files[0] && clearBox) {
+                clearBox.checked = false;
             }
+            readout.textContent = (input && input.files && input.files[0]) ? input.files[0].name : 'Fayl seçilməyib';
         });
     });
 

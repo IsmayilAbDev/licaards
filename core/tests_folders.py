@@ -71,15 +71,17 @@ class FolderTagManagementTests(TestCase):
         tag = Tag.objects.create(name='Köhnə ad')
         self.folder.tags.add(tag)
         self.set_a1.tags.add(tag)
+        old_id = tag.id
 
         self.client.post(
             reverse('rename_folder_tag', args=[self.folder.id, tag.id]),
             {'name': 'Yeni ad'},
         )
 
-        tag.refresh_from_db()
-        self.assertEqual(tag.name, 'Yeni ad')
-        self.assertIn(tag, self.set_a1.tags.all())
+        self.assertFalse(Tag.objects.filter(id=old_id).exists())
+        new_tag = Tag.objects.get(name='Yeni ad')
+        self.assertIn(new_tag, self.set_a1.tags.all())
+        self.assertIn(new_tag, self.folder.tags.all())
 
     def test_deleting_tag_does_not_delete_modules(self):
         tag = Tag.objects.create(name='Silinəcək')
