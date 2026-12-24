@@ -207,42 +207,42 @@
         </div>
 
         <!-- Completion Modal / Card (Hidden by default) -->
-        <div id="completion-screen" class="glass-card text-center p-5 d-none my-4">
-            <div class="mb-4">
-                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success bg-opacity-20 p-4">
-                    <i class="fa-solid fa-circle-check text-success fs-1"></i>
+        <div id="completion-screen" class="glass-card completion-card d-none my-4">
+            <h2 class="completion-title" id="completion-title">Əla!</h2>
+            <div class="completion-hero">
+                <div class="completion-ring">
+                    <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                        <circle class="completion-ring-track" cx="60" cy="60" r="52"></circle>
+                        <circle class="completion-ring-fill is-zero" id="completion-ring-fill" cx="60" cy="60" r="52" pathLength="100"></circle>
+                    </svg>
+                    <span class="completion-ring-value" id="completion-percent">0%</span>
                 </div>
+                <span class="completion-hero-label">Nəticə</span>
             </div>
-            <h2 class="fw-bold mb-2">Tamamlandı</h2>
-            <div class="completion-stats mb-4" id="completion-stats" aria-label="Raund statistikası">
-                <div class="stat-box">
-                    <span>Bilirəm</span>
+            <div class="completion-stats" id="completion-stats" aria-label="Raund statistikası">
+                <div class="stat-box completion-stat completion-stat-known">
                     <h3 id="completion-known">0</h3>
+                    <span>Bilirəm</span>
                 </div>
-                <div class="stat-box">
-                    <span>Bilmirəm</span>
+                <div class="stat-box completion-stat completion-stat-unknown">
                     <h3 id="completion-unknown">0</h3>
+                    <span>Bilmirəm</span>
                 </div>
-                <div class="stat-box">
-                    <span>Cəmi</span>
+                <div class="stat-box completion-stat">
                     <h3 id="completion-total">0</h3>
-                </div>
-                <div class="stat-box">
-                    <span>Nəticə</span>
-                    <h3 id="completion-percent">0%</h3>
+                    <span>Cəmi</span>
                 </div>
             </div>
-            <p class="text-muted mb-4" id="completion-message">Bütün kartları tamamladınız. İndi biliklərinizi test rejimində yoxlaya bilərsiniz!</p>
-            <div class="d-flex flex-wrap justify-content-center gap-3">
-                <button type="button" id="repeat-unknown-btn" class="btn btn-gradient-primary px-4 d-none">
-                    <i class="fa-solid fa-rotate-left me-2"></i> Bilmədiklərimi təkrar et (<span id="repeat-unknown-count">0</span>)
+            <div class="completion-actions">
+                <button type="button" id="repeat-unknown-btn" class="btn btn-gradient-primary d-none">
+                    <i class="fa-solid fa-rotate-left"></i> Bilmədiklərimi təkrar et (<span id="repeat-unknown-count">0</span>)
                 </button>
-                <button type="button" id="restart-btn" class="btn btn-outline-glass px-4">
-                    <i class="fa-solid fa-rotate-right me-2"></i> Yenidən Başla
-                </button>
-                <a href="{{ test_url }}" id="completion-test-link" class="btn btn-gradient-primary px-4">
-                    <i class="fa-solid fa-square-check me-2"></i> Testə Keç
+                <a href="{{ test_url }}" id="completion-test-link" class="btn btn-gradient-primary">
+                    <i class="fa-solid fa-square-check"></i> Testə Keç
                 </a>
+                <button type="button" id="restart-btn" class="btn btn-outline-glass">
+                    <i class="fa-solid fa-rotate-right"></i> Yenidən Başla
+                </button>
             </div>
         </div>
 
@@ -428,6 +428,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const completionUnknown = document.getElementById('completion-unknown');
     const completionTotal = document.getElementById('completion-total');
     const completionPercent = document.getElementById('completion-percent');
+    const completionTitle = document.getElementById('completion-title');
+    const completionRingFill = document.getElementById('completion-ring-fill');
     const TEST_SETUP_URL = "{{ test_url|escapejs }}";
     const starButtons = Array.prototype.slice.call(document.querySelectorAll('.star-btn'));
 
@@ -648,6 +650,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (completionUnknown) completionUnknown.textContent = stats.unknown;
         if (completionTotal) completionTotal.textContent = stats.total;
         if (completionPercent) completionPercent.textContent = stats.pct + '%';
+        if (completionTitle) completionTitle.textContent = stats.total > 0 && stats.pct === 100 ? 'Əla!' : 'Əladır!';
+        if (completionRingFill) {
+            const clampedPct = Math.max(0, Math.min(100, stats.pct));
+            completionRingFill.style.strokeDashoffset = String(100 - clampedPct);
+            completionRingFill.classList.toggle('is-zero', clampedPct <= 0);
+        }
+        if (completionTestLink) {
+            const hasUnknown = stats.unknown > 0;
+            completionTestLink.classList.toggle('btn-outline-glass', hasUnknown);
+            completionTestLink.classList.toggle('btn-gradient-primary', !hasUnknown);
+        }
         if (completionMessage) {
             completionMessage.textContent = stats.unknown > 0
                 ? 'Bütün kartları bitirdiniz. ' + stats.unknown + ' kartı hələ bilmirsiniz — onları təkrar edə bilərsiniz.'
